@@ -252,6 +252,30 @@ public sealed class VideoEditWindowTests : IClassFixture<SampleVideos>, IDisposa
     }
 
     [Fact]
+    public void Removing_silences_needs_sound_and_says_when_there_are_none()
+    {
+        Sta.Run(() =>
+        {
+            var window = new VideoEditWindow(_samples.WithSound, delivery: new VideoDelivery(_samples.WithSound, Path.Combine(_folder, "listo.mp4")));
+            window.Show();
+            try
+            {
+                Assert.True(Pump(() => window.PausesButton.IsEnabled), "the sound should be read");
+                Pump(() => window.View.ThumbnailCount > 3, 5000);
+                Shot(window, Environment.GetEnvironmentVariable("ZARPAZO_SCREENSHOTS"), "editor-sound.png");
+                ClickLater(window.PausesButton);
+
+                Assert.True(Pump(() => window.DeliveryText.Text == "No hay silencios que quitar."), "a steady tone has no pauses");
+                Assert.False(window.Timeline!.CanUndo);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    [Fact]
     public void Copying_a_recording_with_nothing_to_change_hands_it_out_as_it_is()
     {
         Sta.Run(() =>

@@ -732,6 +732,25 @@ public partial class VideoEditWindow : Window
         SetPlayhead(_timeline.StartOf(next));
     }
 
+    private void OnRemovePauses(object sender, RoutedEventArgs e)
+    {
+        if (!CanEdit || _sound == null)
+        {
+            return;
+        }
+
+        double before = _timeline!.Duration;
+        if (!_timeline.CutOut(_sound.Silences()))
+        {
+            DeliveryText.Text = "No hay silencios que quitar.";
+            return;
+        }
+
+        Select(0);
+        SetPlayhead(0);
+        DeliveryText.Text = $"Silencios quitados: {TimeText.Format(before - _timeline.Duration)} menos · Ctrl+Z lo deshace";
+    }
+
     private void OnDuplicate(object sender, RoutedEventArgs e) => Duplicate();
 
     private void Duplicate()
@@ -960,6 +979,7 @@ public partial class VideoEditWindow : Window
         DuplicateButton.IsEnabled = hasSelection;
         MuteButton.IsEnabled = hasSelection;
         SpeedButton.IsEnabled = SpeedMenuItem.IsEnabled = hasSelection;
+        PausesButton.IsEnabled = free && _sound != null;
         MoveLeftMenuItem.IsEnabled = hasSelection && selected > 0;
         MoveRightMenuItem.IsEnabled = hasSelection && selected < count - 1;
         UndoButton.IsEnabled = free && _timeline.CanUndo;

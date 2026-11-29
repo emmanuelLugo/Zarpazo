@@ -208,6 +208,43 @@ internal sealed class EditTimeline
     public bool SetSpeed(int index, double speed) =>
         IsValid(index) && Replace(index, _segments[index] with { Speed = Math.Clamp(speed, VideoSegment.Speeds[0], VideoSegment.Speeds[^1]) });
 
+    /// <summary>
+    /// Takes stretches of the original (the pauses) out of every piece with sound, cutting the pieces around them, as one
+    /// change. A muted piece is left as it is: its silence was chosen. What would be left shorter than <see cref="MinSeconds"/>
+    /// goes with the pause. Returns false when nothing changed, or nothing would be left.
+    /// </summary>
+    /// <param name="stretches">In order and not overlapping, in seconds of the original.</param>
+    public bool CutOut(IReadOnlyList<(double Start, double End)> stretches)
+    {
+        var list = new List<VideoSegment>();
+        foreach (VideoSegment segment in _segments)
+        {
+            var inside = stretches.Where(stretch => stretch.End > segment.Start && stretch.Start < segment.End).ToList();
+            if (segment.Muted || inside.Count == 0)
+            {
+                list.Add(segment);
+                continue;
+            }
+
+            double from = segment.Start;
+            foreach ((double start, double end) in inside.Append((segment.End, segment.End)))
+            {
+                if (start - from >= MinSeconds)
+                {
+                    list.Add(segment with { Start = from, End = start });
+                }
+                from = end;
+            }
+        }
+
+        if (list.Count == 0 || list.SequenceEqual(_segments))
+        {
+            return false;
+        }
+        Apply(list);
+        return true;
+    }
+
     /// <summary>Goes back to the whole recording, as one change that can be undone.</summary>
     public bool Reset()
     {

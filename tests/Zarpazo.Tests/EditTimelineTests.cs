@@ -248,4 +248,29 @@ public sealed class EditTimelineTests
 
         Assert.Equal(3, raised);
     }
+
+    [Fact]
+    public void Pauses_are_cut_out_of_every_piece_with_sound_in_one_step()
+    {
+        var timeline = new EditTimeline(10);
+        timeline.Split(6);
+        timeline.SetMuted(1, true);
+        timeline.SetSpeed(0, 2);
+
+        Assert.True(timeline.CutOut([(0, 1), (3, 4), (5.9, 7)])); // the last one leaves less than a piece's minimum before 6
+
+        Assert.Equal([new VideoSegment(1, 3, Speed: 2), new VideoSegment(4, 5.9, Speed: 2), new VideoSegment(6, 10, Muted: true)], timeline.Segments);
+        Assert.False(timeline.CutOut([(3, 4)])); // already gone
+        timeline.Undo();
+        Assert.Equal([new VideoSegment(0, 6, Speed: 2), new VideoSegment(6, 10, Muted: true)], timeline.Segments);
+    }
+
+    [Fact]
+    public void Cutting_out_everything_is_refused()
+    {
+        var timeline = new EditTimeline(10);
+
+        Assert.False(timeline.CutOut([(0, 10)]));
+        Assert.False(timeline.CanUndo);
+    }
 }

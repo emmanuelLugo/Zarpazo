@@ -9,6 +9,10 @@ El flujo de publicación lee la sección de la versión que se etiqueta (`## [0.
 ### Añadido
 - Editor de video: mientras se prepara el video se ve cuánto falta, y se puede cancelar con el botón «Cancelar» o con Esc.
 - Editor de video: la línea de tiempo muestra la forma de onda del sonido, para ver dónde se habla y cortar con precisión.
+- Editor de video: botón «Quitar silencios», que corta las pausas sin sonido de todo el video. Son cortes normales: se ajustan y se deshacen con Ctrl+Z.
+
+### Cambiado
+- Editor de video: los videos con partes cortadas se arman directamente desde la grabación, en un solo paso. Se guardan más rápido y ya no se traban cuando hay muchas partes.
 
 ## [0.14.0] - 2026-11-26
 

@@ -492,7 +492,7 @@ internal sealed class TimelineView : FrameworkElement
         {
             dc.DrawRectangle(WaveBack, null, new Rect(rect.Left, rect.Bottom - WaveHeight, rect.Width, WaveHeight));
             dc.PushTransform(new TranslateTransform(left + offsetX, rect.Bottom - WaveHeight));
-            dc.DrawGeometry(LabelText, null, WaveOf(segment));
+            dc.DrawGeometry(LabelDots, null, WaveOf(segment));
             dc.Pop();
         }
         if (segment.Muted)
