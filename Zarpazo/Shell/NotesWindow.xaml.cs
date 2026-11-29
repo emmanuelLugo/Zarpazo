@@ -22,6 +22,10 @@ public partial class NotesWindow : Window
         {
             Versions.Children.Add(Card(note, note.Version == next));
         }
+        if (Versions.Children.Count == 0)
+        {
+            Versions.Children.Add(Secondary("No hay notas para esta versión.", new Thickness(0)));
+        }
     }
 
     internal static void Open(string heading, string subheading, IReadOnlyList<ReleaseNotes> notes, Version? next = null)
