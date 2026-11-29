@@ -1386,6 +1386,8 @@
                         <local:TimelineView.ContextMenu>
                             <ContextMenu>
                                 <MenuItem Header="Dividir aquí" InputGestureText="S" Click="OnSplit" />
+                                <MenuItem Header="Quitar lo anterior de esta parte" InputGestureText="Q" Click="OnCutBefore" />
+                                <MenuItem Header="Quitar lo posterior de esta parte" InputGestureText="W" Click="OnCutAfter" />
                                 <MenuItem Header="Duplicar" InputGestureText="Ctrl+D" Click="OnDuplicate" />
                                 <MenuItem x:Name="MuteMenuItem" Header="Silenciar" InputGestureText="M" Click="OnMute" />
                                 <MenuItem x:Name="SpeedMenuItem" Header="Velocidad" />

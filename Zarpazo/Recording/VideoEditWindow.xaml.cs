@@ -751,6 +751,28 @@ public partial class VideoEditWindow : Window
         DeliveryText.Text = $"Silencios quitados: {TimeText.Format(before - _timeline.Duration)} menos · Ctrl+Z lo deshace";
     }
 
+    private void OnCutBefore(object sender, RoutedEventArgs e) => CutToPlayhead(before: true);
+
+    private void OnCutAfter(object sender, RoutedEventArgs e) => CutToPlayhead(before: false);
+
+    // The part under the red line loses what is on one side of it; the line stays on the cut.
+    private void CutToPlayhead(bool before)
+    {
+        if (!CanEdit)
+        {
+            return;
+        }
+
+        int index = _timeline!.Locate(_playhead).Index;
+        if (!(before ? _timeline.CutBefore(_playhead) : _timeline.CutAfter(_playhead)))
+        {
+            return;
+        }
+
+        Select(index);
+        SetPlayhead(_timeline.StartOf(index) + (before ? 0 : _timeline.Segments[index].PlayLength));
+    }
+
     private void OnDuplicate(object sender, RoutedEventArgs e) => Duplicate();
 
     private void Duplicate()
@@ -914,6 +936,12 @@ public partial class VideoEditWindow : Window
                 break;
             case Key.Z when !ctrl:
                 AddZoomAt(_playhead);
+                break;
+            case Key.Q when !ctrl:
+                CutToPlayhead(before: true);
+                break;
+            case Key.W when !ctrl:
+                CutToPlayhead(before: false);
                 break;
             case Key.D when ctrl:
                 Duplicate();

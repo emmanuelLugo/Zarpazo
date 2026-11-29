@@ -273,4 +273,31 @@ public sealed class EditTimelineTests
         Assert.False(timeline.CutOut([(0, 10)]));
         Assert.False(timeline.CanUndo);
     }
+
+    [Fact]
+    public void A_piece_loses_what_is_before_or_after_a_moment()
+    {
+        var timeline = new EditTimeline(10);
+        timeline.Split(4);
+
+        Assert.True(timeline.CutBefore(1));
+        Assert.True(timeline.CutAfter(2));  // 2 s into the edit is 3 s of the recording
+
+        Assert.Equal([new VideoSegment(1, 3), new VideoSegment(4, 10)], timeline.Segments);
+    }
+
+    [Fact]
+    public void Nothing_is_cut_at_a_side_or_when_too_little_would_stay()
+    {
+        var timeline = new EditTimeline(10);
+        timeline.Split(4);
+
+        Assert.False(timeline.CutBefore(4));   // where the second piece begins
+        Assert.False(timeline.CutAfter(4));
+        Assert.False(timeline.CutBefore(3.9)); // only 0.1 s would stay
+        Assert.False(timeline.CutAfter(4.1));
+        Assert.False(timeline.CutBefore(0));
+        Assert.False(timeline.CutAfter(10));
+        Assert.Equal(2, timeline.Segments.Count);
+    }
 }

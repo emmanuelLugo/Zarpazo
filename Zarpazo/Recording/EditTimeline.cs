@@ -10,6 +10,8 @@ internal sealed class EditTimeline
     /// <summary>No piece is shorter than this, so every piece can be seen and grabbed.</summary>
     public const double MinSeconds = 0.2;
 
+    private const double Sliver = 0.001; // less than this is no cut, only rounding
+
     private readonly List<Snapshot> _undo = new();
     private readonly List<Snapshot> _redo = new();
     private VideoSegment[] _segments;
@@ -200,6 +202,25 @@ internal sealed class EditTimeline
         VideoSegment segment = _segments[index];
         end = Math.Clamp(end, Math.Min(SourceDuration, segment.Start + MinSeconds), SourceDuration);
         return Replace(index, segment with { End = end });
+    }
+
+    /// <summary>
+    /// Takes away what the piece playing at a moment shows before it. Refused when there is nothing before, or what would
+    /// stay is shorter than <see cref="MinSeconds"/> (unlike a dragged side, it does not stop short of the moment).
+    /// </summary>
+    public bool CutBefore(double time)
+    {
+        (int index, double at) = Locate(time);
+        VideoSegment segment = _segments[index];
+        return at - segment.Start > Sliver && segment.End - at >= MinSeconds && Replace(index, segment with { Start = at });
+    }
+
+    /// <summary>Takes away what the piece playing at a moment shows after it, with the same limits as <see cref="CutBefore"/>.</summary>
+    public bool CutAfter(double time)
+    {
+        (int index, double at) = Locate(time);
+        VideoSegment segment = _segments[index];
+        return segment.End - at > Sliver && at - segment.Start >= MinSeconds && Replace(index, segment with { End = at });
     }
 
     public bool SetMuted(int index, bool muted) => IsValid(index) && Replace(index, _segments[index] with { Muted = muted });
