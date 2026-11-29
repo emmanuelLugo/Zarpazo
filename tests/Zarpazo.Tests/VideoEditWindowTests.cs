@@ -703,7 +703,8 @@ public sealed class VideoEditWindowTests : IClassFixture<SampleVideos>, IDisposa
                 Assert.True(window.ZoomFollowBox.IsEnabled && window.ZoomFollowBox.IsChecked == true);
                 Assert.Equal(Visibility.Visible, window.PointerLayer.Visibility);
                 Assert.Equal(Visibility.Visible, window.PointerGlyph.Visibility);
-                Assert.Equal(3, window.CursorShapes.Children.Count);
+                Assert.Equal(Enum.GetValues<CursorShape>().Length, window.CursorShapes.Children.Count);
+                Assert.Equal(1 + Enum.GetValues<ClickTint>().Length, window.CursorFills.Children.Count); // its own colour first
                 Assert.Equal(Visibility.Hidden, window.CursorResetButton.Visibility);
                 Assert.Equal(Visibility.Collapsed, window.CursorMotionDetails.Visibility);
                 Assert.True(window.NeedsRendering, "the pointer has to be drawn in");
@@ -717,6 +718,14 @@ public sealed class VideoEditWindowTests : IClassFixture<SampleVideos>, IDisposa
                 Assert.Equal(3, window.PointerStyle.Size);
                 Assert.False(window.Timeline!.HasChanges, "the pointer is a style, not an edit to discard");
                 Shot(window, folder, "editor-cursor.png");
+
+                ((System.Windows.Controls.RadioButton)window.CursorShapes.Children[(int)CursorShape.ModernArrow]).IsChecked = true;
+                ((System.Windows.Controls.RadioButton)window.CursorFills.Children[1 + (int)ClickTint.Green]).IsChecked = true;
+                window.CursorEdgeSlider.Value = 2;
+                Pump(() => false, 200);
+                Assert.Equal((CursorShape.ModernArrow, ClickTint.Green, 2.0), (window.PointerStyle.Shape, window.PointerStyle.Fill, window.PointerStyle.Edge));
+                Assert.Equal("Flecha moderna", window.CursorShapeName.Text);
+                Shot(window, folder, "editor-cursor-green.png");
 
                 window.CursorCinematicTile.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
                 Assert.True(window.PointerStyle.Smoothing > CursorStyle.Default.Smoothing);

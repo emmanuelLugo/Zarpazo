@@ -2979,7 +2979,35 @@ public partial class VideoEditWindow : Window
             swatch.Margin = new Thickness(0, 0, 8, 0);
             swatch.Checked += OnCursorChanged;
             CursorTints.Children.Add(swatch);
+
+            var fill = new RadioButton
+            {
+                Style = (Style)FindResource("RoundSwatch"),
+                GroupName = "cursorFill",
+                Tag = tint,
+                Background = new SolidColorBrush(CursorArt.TintColor(tint)),
+                ToolTip = $"Cursor {name.ToLowerInvariant()}",
+                Margin = new Thickness(0, 0, 8, 0),
+            };
+            System.Windows.Automation.AutomationProperties.SetName(fill, (string)fill.ToolTip);
+            fill.Checked += OnCursorChanged;
+            CursorFills.Children.Add(fill);
         }
+
+        // First of the pointer's colours: the shape's own, half dark and half white.
+        var own = new RadioButton
+        {
+            Style = (Style)FindResource("RoundSwatch"),
+            GroupName = "cursorFill",
+            Tag = "own",
+            Background = new LinearGradientBrush(
+                [new GradientStop(Color.FromRgb(0x14, 0x14, 0x16), 0.5), new GradientStop(Colors.White, 0.5)], new Point(0, 0), new Point(1, 1)),
+            ToolTip = "Color propio de la forma",
+            Margin = new Thickness(0, 0, 8, 0),
+        };
+        System.Windows.Automation.AutomationProperties.SetName(own, "Color propio");
+        own.Checked += OnCursorChanged;
+        CursorFills.Children.Insert(0, own);
         CursorMotionMore.IsChecked = OpenPanelOptions.Contains((string)CursorMotionMore.Tag);
         ShowCursorChoices();
     }
@@ -2993,6 +3021,11 @@ public partial class VideoEditWindow : Window
             tile.IsChecked = (CursorShape)tile.Tag == _cursor.Shape;
         }
         CursorSizeSlider.Value = _cursor.Size;
+        CursorEdgeSlider.Value = _cursor.Edge;
+        foreach (RadioButton fill in CursorFills.Children.OfType<RadioButton>())
+        {
+            fill.IsChecked = Equals(fill.Tag as ClickTint?, _cursor.Fill);
+        }
         CursorSmoothingSlider.Value = _cursor.Smoothing;
         CursorSwaySlider.Value = _cursor.Sway;
         foreach (RadioButton tile in CursorClicks.Children.OfType<RadioButton>())
@@ -3025,6 +3058,7 @@ public partial class VideoEditWindow : Window
     private void ShowCursorValues()
     {
         CursorSizeText.Text = $"{_cursor.Size.ToString("0.0", CultureInfo.CurrentCulture)}×";
+        CursorEdgeText.Text = _cursor.Edge == 0 ? "Sin" : $"{Math.Round(_cursor.Edge * 100)} %";
         CursorSmoothingText.Text = $"{Math.Round(_cursor.Smoothing * 100)} %";
         CursorSwayText.Text = $"{Math.Round(_cursor.Sway * 100)} %";
         CursorShapeName.Text = _cursor.Shape switch
@@ -3091,7 +3125,9 @@ public partial class VideoEditWindow : Window
             CursorBounceBox.IsChecked == true,
             CursorTints.Children.OfType<RadioButton>().FirstOrDefault(swatch => swatch.IsChecked == true)?.Tag as ClickTint? ?? _cursor.Tint,
             CursorIdleBox.IsChecked == true,
-            CursorHaloBox.IsChecked == true).Tidied() });
+            CursorHaloBox.IsChecked == true,
+            CursorFills.Children.OfType<RadioButton>().FirstOrDefault(fill => fill.IsChecked == true) is { } chosen ? chosen.Tag as ClickTint? : _cursor.Fill,
+            Math.Round(CursorEdgeSlider.Value * 4) / 4).Tidied() });
         if (sender is not Slider)
         {
             ShowCursorChoices(); // a slider is left alone while it is dragged
@@ -3137,12 +3173,13 @@ public partial class VideoEditWindow : Window
         _motion = _track is not { PointerInPicture: false } ? null
             : _motion?.Restyled(_track, _cursor) ?? new CursorMotion(_track, _cursor);
         UpdatePointerVisibility();
-        (Color fill, Color edge) = CursorArt.Paint(_cursor.Shape);
+        (Color fill, Color edge) = CursorArt.Paint(_cursor.Shape, _cursor.Fill);
         Geometry geometry = CursorArt.Geometry(_cursor.Shape);
         PointerEdge.Data = PointerFill.Data = geometry;
         _shownKind = CursorKind.Arrow;
         PointerEdge.Fill = PointerEdge.Stroke = new SolidColorBrush(edge);
-        PointerEdge.StrokeThickness = CursorArt.EdgeWidth * 2;
+        PointerEdge.StrokeThickness = CursorArt.EdgeWidth * 2 * _cursor.Edge;
+        PointerEdge.Visibility = _cursor.Edge > 0 ? Visibility.Visible : Visibility.Collapsed;
         PointerFill.Fill = new SolidColorBrush(fill);
     }
 

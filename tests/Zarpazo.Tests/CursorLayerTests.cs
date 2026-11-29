@@ -83,6 +83,21 @@ public sealed class CursorLayerTests
     }
 
     [Fact]
+    public void The_colour_chosen_fills_the_pointer_and_the_edge_widens_it()
+    {
+        byte[] red = Grey(), thick = Grey();
+
+        CursorLayer.For(StillAt(100, 50), Plain with { Fill = ClickTint.Red, Edge = 0 }, [new VideoSegment(0, 5)])!
+            .Draw(red, Width, Height, 0.5, ZoomView.Full, layout: null);
+        CursorLayer.For(StillAt(100, 50), Plain with { Edge = 2 }, [new VideoSegment(0, 5)])!
+            .Draw(thick, Width, Height, 0.5, ZoomView.Full, layout: null);
+
+        int inside = ((50 + 20) * Width + 100 + 6) * 4; // 10 units down, 3 across: well inside the arrow
+        Assert.Equal((0x4D, 0x4D, 0xFF), (red[inside], red[inside + 1], red[inside + 2]));
+        Assert.True(Drawn(thick).Width > Drawn(red).Width + 2);
+    }
+
+    [Fact]
     public void The_halo_goes_round_the_pointer_when_chosen()
     {
         byte[] bare = Grey();

@@ -232,7 +232,7 @@ internal sealed class CursorLayer
         graphics.ScaleTransform(scale, scale);
 
         // A soft shadow: the shape a little lower, twice, the second wider and fainter.
-        (MediaColor fill, MediaColor edge) = CursorArt.Paint(_style.Shape);
+        (MediaColor fill, MediaColor edge) = CursorArt.Paint(_style.Shape, _style.Fill);
         using (var shadow = new SolidBrush(Color.FromArgb((int)(CursorArt.ShadowAlpha / 2 * pose.Opacity), 0, 0, 0)))
         using (var blur = new Pen(Color.FromArgb((int)(CursorArt.ShadowAlpha / 3 * pose.Opacity), 0, 0, 0), (float)(CursorArt.EdgeWidth * 2.5)) { LineJoin = LineJoin.Round })
         {
@@ -243,11 +243,14 @@ internal sealed class CursorLayer
             graphics.Restore(flat);
         }
 
-        using (var edgePen = new Pen(ToDrawing(edge, edge.A * pose.Opacity), (float)(CursorArt.EdgeWidth * 2)) { LineJoin = LineJoin.Round })
+        using (var edgePen = new Pen(ToDrawing(edge, edge.A * pose.Opacity), (float)(CursorArt.EdgeWidth * 2 * _style.Edge)) { LineJoin = LineJoin.Round })
         using (var fillBrush = new SolidBrush(ToDrawing(fill, fill.A * pose.Opacity)))
         {
             // The edge is drawn twice as wide and the fill over it, so the edge shows only outside the shape.
-            graphics.DrawPath(edgePen, path);
+            if (_style.Edge > 0)
+            {
+                graphics.DrawPath(edgePen, path);
+            }
             graphics.FillPath(fillBrush, path);
         }
         graphics.Restore(state);

@@ -910,11 +910,18 @@
                                     <TextBlock x:Name="CursorShapeName" Style="{StaticResource GroupChoice}" />
                                 </Grid>
                                 <UniformGrid x:Name="CursorShapes" Columns="3" Margin="0,0,-6,6" />
+                                <StackPanel x:Name="CursorFills" Orientation="Horizontal" Margin="0,2,0,8" />
                                 <Grid>
                                     <Slider x:Name="CursorSizeSlider" Style="{StaticResource Scrub}" Minimum="1" Maximum="3" SmallChange="0.1" LargeChange="0.5"
                                             ValueChanged="OnCursorSlider" AutomationProperties.Name="Tamaño" ToolTip="Cuántas veces más grande que el puntero en la pantalla" />
                                     <TextBlock Text="Tamaño" Style="{StaticResource ScrubLabel}" />
                                     <TextBlock x:Name="CursorSizeText" Style="{StaticResource ScrubValue}" />
+                                </Grid>
+                                <Grid>
+                                    <Slider x:Name="CursorEdgeSlider" Style="{StaticResource Scrub}" Minimum="0" Maximum="2" SmallChange="0.25" LargeChange="0.5"
+                                            ValueChanged="OnCursorSlider" AutomationProperties.Name="Borde" ToolTip="El contorno que separa el puntero del fondo: al mínimo no hay" />
+                                    <TextBlock Text="Borde" Style="{StaticResource ScrubLabel}" />
+                                    <TextBlock x:Name="CursorEdgeText" Style="{StaticResource ScrubValue}" />
                                 </Grid>
 
                                 <TextBlock Text="Movimiento" Style="{StaticResource GroupName}" />

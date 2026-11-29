@@ -12,9 +12,13 @@ namespace Zarpazo.Recording;
 /// <param name="Tint">The colour of the click effects.</param>
 /// <param name="Halo">A soft circle of the tint goes with the pointer all the time, to follow it by.</param>
 /// <param name="HideWhenIdle">The pointer fades away after standing still a while, and is back by the time it moves.</param>
+/// <param name="Fill">The pointer's own colour; null keeps the shape's (dark or white).</param>
+/// <param name="Edge">How wide the contrasting edge is, times the usual (0 to <see cref="MaxEdge"/>); 0 draws none.</param>
 internal sealed record CursorStyle(bool Visible, CursorShape Shape, double Size, double Smoothing, double Sway, ClickEffect Click, bool Bounce,
-    ClickTint Tint = ClickTint.Blue, bool HideWhenIdle = false, bool Halo = false)
+    ClickTint Tint = ClickTint.Blue, bool HideWhenIdle = false, bool Halo = false, ClickTint? Fill = null, double Edge = 1)
 {
+    public const double MaxEdge = 2;
+
     public const double MinSize = 1;
     public const double MaxSize = 3;
 
@@ -29,5 +33,7 @@ internal sealed record CursorStyle(bool Visible, CursorShape Shape, double Size,
         Sway = Math.Clamp(double.IsFinite(Sway) ? Sway : Default.Sway, 0, 1),
         Click = Enum.IsDefined(Click) ? Click : Default.Click,
         Tint = Enum.IsDefined(Tint) ? Tint : Default.Tint,
+        Fill = Fill is { } fill && !Enum.IsDefined(fill) ? null : Fill,
+        Edge = Math.Round(Math.Clamp(double.IsFinite(Edge) ? Edge : Default.Edge, 0, MaxEdge), 2),
     };
 }

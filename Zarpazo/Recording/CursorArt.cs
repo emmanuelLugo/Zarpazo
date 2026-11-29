@@ -141,6 +141,14 @@ internal static class CursorArt
 
     private static readonly Color Ink = Color.FromRgb(0x14, 0x14, 0x16);
 
+    /// <summary>The pointer's colours: the shape's own, or the colour chosen with an edge that stands out from it.</summary>
+    public static (Color Fill, Color Edge) Paint(CursorShape shape, ClickTint? fill) => fill switch
+    {
+        null => Paint(shape),
+        ClickTint.White or ClickTint.Yellow => (TintColor(fill.Value), Ink),
+        _ => (TintColor(fill.Value), Colors.White),
+    };
+
     public static (Color Fill, Color Edge) Paint(CursorShape shape) => shape switch
     {
         CursorShape.LightArrow => (Colors.White, Ink),
