@@ -14,6 +14,10 @@ internal sealed class CursorMotion
     /// <summary>How long the effect of a click lasts.</summary>
     public const double ClickSeconds = 0.45;
 
+    /// <summary>How long the picture stays darkened round a click, when the focus is on, and the share of it spent darkening.</summary>
+    public const double FocusSeconds = 1;
+    public const double FocusRiseShare = 0.12;
+
     /// <summary>How long the pointer takes to shrink and come back after a click.</summary>
     public const double BounceSeconds = 0.3;
 
@@ -199,6 +203,32 @@ internal sealed class CursorMotion
             }
         }
         return marks ?? (IReadOnlyList<ClickMark>)[];
+    }
+
+    /// <summary>
+    /// The click the picture is darkened round at <paramref name="seconds"/>, when the focus is on: the latest one, and how dark
+    /// (0 to 1). It comes quickly, holds and fades; a click while another's focus shows moves it there without fading in again.
+    /// </summary>
+    public (double X, double Y, double Strength)? FocusAt(double seconds)
+    {
+        if (!_style.Visible || !_style.Focus)
+        {
+            return null;
+        }
+
+        (double X, double Y, double Strength)? latest = null;
+        double previous = double.NegativeInfinity;
+        foreach ((double time, _, double x, double y, _) in _clicks)
+        {
+            double share = (seconds - time) / FocusSeconds;
+            if (share is >= 0 and <= 1)
+            {
+                bool continued = time - previous < FocusSeconds;
+                latest = (x, y, (continued ? 1 : Math.Min(1, share / FocusRiseShare)) * (1 - share * share * share));
+            }
+            previous = time;
+        }
+        return latest;
     }
 
     // The ring of a held button comes once it counts as held and goes after it is let go.

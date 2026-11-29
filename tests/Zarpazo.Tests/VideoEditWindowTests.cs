@@ -740,6 +740,9 @@ public sealed class VideoEditWindowTests : IClassFixture<SampleVideos>, IDisposa
                 window.CursorHaloBox.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
                 Pump(() => false, 100);
                 Assert.True(window.PointerStyle.Halo);
+                window.CursorFocusBox.IsChecked = true;
+                window.CursorFocusBox.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+                Assert.True(window.PointerStyle.Focus);
                 window.CursorHaloBox.BringIntoView();
                 Pump(() => false, 100);
                 Shot(window, folder, "editor-cursor-halo.png");

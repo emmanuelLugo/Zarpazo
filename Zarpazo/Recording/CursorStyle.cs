@@ -13,9 +13,10 @@ namespace Zarpazo.Recording;
 /// <param name="Halo">A soft circle of the tint goes with the pointer all the time, to follow it by.</param>
 /// <param name="HideWhenIdle">The pointer fades away after standing still a while, and is back by the time it moves.</param>
 /// <param name="Fill">The pointer's own colour; null keeps the shape's (dark or white).</param>
+/// <param name="Focus">Each click darkens the picture a moment, all but a circle round it.</param>
 /// <param name="Edge">How wide the contrasting edge is, times the usual (0 to <see cref="MaxEdge"/>); 0 draws none.</param>
 internal sealed record CursorStyle(bool Visible, CursorShape Shape, double Size, double Smoothing, double Sway, ClickEffect Click, bool Bounce,
-    ClickTint Tint = ClickTint.Blue, bool HideWhenIdle = false, bool Halo = false, ClickTint? Fill = null, double Edge = 1)
+    ClickTint Tint = ClickTint.Blue, bool HideWhenIdle = false, bool Halo = false, ClickTint? Fill = null, double Edge = 1, bool Focus = false)
 {
     public const double MaxEdge = 2;
 

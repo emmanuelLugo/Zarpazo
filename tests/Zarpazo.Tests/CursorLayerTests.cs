@@ -111,6 +111,20 @@ public sealed class CursorLayerTests
     }
 
     [Fact]
+    public void The_focus_darkens_all_but_round_the_click()
+    {
+        byte[] picture = Grey();
+
+        // The click is at one second; at 1.2 s its focus is at its darkest.
+        CursorLayer.For(StillAt(100, 50), Plain with { Click = ClickEffect.None, Focus = true }, [new VideoSegment(0, 5)])!
+            .Draw(picture, Width, Height, 1.2, ZoomView.Full, layout: null);
+
+        Assert.False(Changed(picture, 70, 50)); // 15 units left of the tip: inside the clear circle
+        int far = (150 * Width + 350) * 4;
+        Assert.InRange(picture[far], 0x3A, 0x46); // about half as bright
+    }
+
+    [Fact]
     public void The_halo_goes_round_the_pointer_when_chosen()
     {
         byte[] bare = Grey();

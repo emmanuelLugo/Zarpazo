@@ -183,6 +183,27 @@ public sealed class CursorMotionTests
     }
 
     [Fact]
+    public void The_focus_darkens_quickly_round_the_latest_click_and_fades()
+    {
+        CursorTrack track = Track([new(0, 500, 250), new(5000, 100, 100), new(5500, 800, 400)], new CursorClick(1000, 1050, 500, 250, ClickButton.Left),
+            new CursorClick(5000, 5050, 100, 100, ClickButton.Left), new CursorClick(5500, 5550, 800, 400, ClickButton.Left));
+        var motion = new CursorMotion(track, Exact with { Focus = true });
+        double Strength(double seconds) => motion.FocusAt(seconds)?.Strength ?? 0;
+
+        Assert.Null(new CursorMotion(track, Exact).FocusAt(1.2)); // off
+        Assert.Equal(0, Strength(0.9));
+        Assert.InRange(Strength(1 + CursorMotion.FocusSeconds * CursorMotion.FocusRiseShare / 2), 0.4, 0.6);
+        Assert.InRange(Strength(1.3), 0.95, 1);
+        Assert.Equal(0, Strength(1 + CursorMotion.FocusSeconds + 0.01));
+        Assert.Equal((0.5, 0.5), (motion.FocusAt(1.3)!.Value.X, motion.FocusAt(1.3)!.Value.Y));
+
+        // A click while the focus shows moves it there at once, without fading in again.
+        (double x, double y, double strength) = motion.FocusAt(5.51)!.Value;
+        Assert.Equal((0.8, 0.8), (x, y));
+        Assert.True(strength > 0.9);
+    }
+
+    [Fact]
     public void An_idle_pointer_fades_away_and_is_back_by_the_time_it_moves()
     {
         // Still, a click held from 5 to 6 s, then a move at 10 s.

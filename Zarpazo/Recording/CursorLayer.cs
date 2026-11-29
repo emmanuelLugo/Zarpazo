@@ -96,7 +96,8 @@ internal sealed class CursorLayer
         double original = ToOriginal(_segments, seconds);
         CursorPose? pose = _motion.PoseAt(original);
         IReadOnlyList<ClickMark> clicks = _motion.ClicksAt(original);
-        if (pose == null && clicks.Count == 0)
+        (double X, double Y, double Strength)? focus = _motion.FocusAt(original);
+        if (pose == null && clicks.Count == 0 && focus == null)
         {
             return;
         }
@@ -137,6 +138,10 @@ internal sealed class CursorLayer
             graphics.SmoothingMode = SmoothingMode.AntiAlias;
             graphics.PixelOffsetMode = PixelOffsetMode.HighQuality;
 
+            if (focus is { } spot && At(spot.X, spot.Y, view) is { } centre)
+            {
+                DrawFocus(graphics, centre, spot.Strength, unit, width, height);
+            }
             if (tip is { } under)
             {
                 DrawShapes(graphics, under, CursorArt.PointerShapes(_style, pose!.Value), unit);
@@ -185,6 +190,25 @@ internal sealed class CursorLayer
             pin.Free();
         }
         MotionBlur.Sprite(picture, width, height, sprite, size, left, top, (open.X - tip.X, open.Y - tip.Y), (close.X - tip.X, close.Y - tip.Y), samples);
+    }
+
+    // Everything darkened but a circle round the click, with a soft edge between.
+    private static void DrawFocus(Graphics graphics, PointF centre, double strength, double unit, int width, int height)
+    {
+        float inner = (float)(CursorArt.FocusRadius * unit), outer = inner + (float)(CursorArt.FocusFeather * unit);
+        Color dark = Color.FromArgb((int)Math.Round(255 * CursorArt.FocusDim * strength), 0, 0, 0);
+        // One circle past every corner, so no seam: a path gradient runs from its edge (position 0) to its centre (1), dark
+        // out to the soft band and clear inside the inner circle.
+        float reach = Math.Max(outer, Math.Max(Math.Max(centre.X, width - centre.X), Math.Max(centre.Y, height - centre.Y)) * 1.5f) + 2;
+        using var circle = new GraphicsPath();
+        circle.AddEllipse(centre.X - reach, centre.Y - reach, reach * 2, reach * 2);
+        using var band = new PathGradientBrush(circle)
+        {
+            CenterColor = Color.FromArgb(0, 0, 0, 0),
+            SurroundColors = [dark],
+            Blend = new Blend { Factors = [0, 0, 1, 1], Positions = [0, (reach - outer) / reach, (reach - inner) / reach, 1] },
+        };
+        graphics.FillPath(band, circle);
     }
 
     private void DrawShapes(Graphics graphics, PointF at, IEnumerable<ClickShape> shapes, double unit)

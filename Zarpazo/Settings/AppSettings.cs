@@ -212,6 +212,7 @@ internal sealed class AppSettings
     public bool VideoCursorHalo { get; set; } = Recording.CursorStyle.Default.Halo;
     public string VideoCursorFill { get; set; } = "";
     public double VideoCursorEdge { get; set; } = Recording.CursorStyle.Default.Edge;
+    public bool VideoCursorFocus { get; set; } = Recording.CursorStyle.Default.Focus;
 
     [JsonIgnore]
     public Recording.CursorStyle VideoCursor
@@ -228,7 +229,8 @@ internal sealed class AppSettings
             VideoCursorHideWhenIdle,
             VideoCursorHalo,
             Enum.TryParse(VideoCursorFill, out Recording.ClickTint fill) ? fill : null,
-            VideoCursorEdge).Tidied();
+            VideoCursorEdge,
+            VideoCursorFocus).Tidied();
         set
         {
             VideoCursorVisible = value.Visible;
@@ -243,6 +245,7 @@ internal sealed class AppSettings
             VideoCursorHalo = value.Halo;
             VideoCursorFill = value.Fill?.ToString() ?? "";
             VideoCursorEdge = value.Edge;
+            VideoCursorFocus = value.Focus;
         }
     }
 

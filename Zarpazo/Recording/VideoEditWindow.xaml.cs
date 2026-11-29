@@ -3053,6 +3053,7 @@ public partial class VideoEditWindow : Window
         }
         CursorIdleBox.IsChecked = _cursor.HideWhenIdle;
         CursorHaloBox.IsChecked = _cursor.Halo;
+        CursorFocusBox.IsChecked = _cursor.Focus;
         CursorBounceBox.IsChecked = _cursor.Bounce;
         ShowCursorValues();
 
@@ -3144,7 +3145,8 @@ public partial class VideoEditWindow : Window
             CursorIdleBox.IsChecked == true,
             CursorHaloBox.IsChecked == true,
             CursorFills.Children.OfType<RadioButton>().FirstOrDefault(fill => fill.IsChecked == true) is { } chosen ? chosen.Tag as ClickTint? : _cursor.Fill,
-            Math.Round(CursorEdgeSlider.Value * 4) / 4).Tidied() });
+            Math.Round(CursorEdgeSlider.Value * 4) / 4,
+            CursorFocusBox.IsChecked == true).Tidied() });
         if (sender is not Slider)
         {
             ShowCursorChoices(); // a slider is left alone while it is dragged
@@ -3254,6 +3256,30 @@ public partial class VideoEditWindow : Window
                 }
                 mark.Visibility = Visibility.Visible;
             }
+        }
+
+        // The focus: one rectangle with a round gradient that is clear in the middle and padded dark beyond its edge.
+        if (_motion.FocusAt(original) is { } focus && CursorLayer.Shown(focus.X, focus.Y, _area) is { } spot)
+        {
+            (double focusX, double focusY) = CursorLayer.ToPicture(spot.X, spot.Y, view, _layout, width, height);
+            double inner = CursorArt.FocusRadius * unit, outer = inner + CursorArt.FocusFeather * unit;
+            Color dark = Color.FromArgb((byte)Math.Round(255 * CursorArt.FocusDim * focus.Strength), 0, 0, 0);
+            var centre = new Point(focusX, focusY);
+            ClickFocus.Data = new RectangleGeometry(new Rect(0, 0, width, height));
+            ClickFocus.Fill = new RadialGradientBrush(
+                [new GradientStop(Colors.Transparent, 0), new GradientStop(Color.FromArgb(0, 0, 0, 0), inner / outer), new GradientStop(dark, 1)])
+            {
+                MappingMode = BrushMappingMode.Absolute,
+                Center = centre,
+                GradientOrigin = centre,
+                RadiusX = outer,
+                RadiusY = outer,
+            };
+            ClickFocus.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            ClickFocus.Visibility = Visibility.Collapsed;
         }
 
         CursorPose? now = _motion.PoseAt(original);

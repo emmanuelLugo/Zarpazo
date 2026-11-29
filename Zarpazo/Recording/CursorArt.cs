@@ -97,6 +97,11 @@ internal static class CursorArt
     public const double SparkEndRadius = 24;
     public const double RayStartShare = 0.55;
 
+    /// <summary>The focus round a click: the clear circle, the soft band round it, and how dark the rest gets at most.</summary>
+    public const double FocusRadius = 40;
+    public const double FocusFeather = 14;
+    public const double FocusDim = 0.5;
+
     /// <summary>How far along the first ring of a double ripple the second one starts.</summary>
     public const double EchoDelay = 0.3;
 

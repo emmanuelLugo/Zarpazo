@@ -969,6 +969,8 @@
                                           ToolTip="El puntero se encoge un instante en cada clic, como si se presionara" />
                                 <CheckBox x:Name="CursorHaloBox" Content="Halo alrededor del cursor" Style="{StaticResource QuietRow}" Click="OnCursorChanged"
                                           ToolTip="Un círculo del color elegido acompaña siempre al puntero, para seguirlo con la vista" />
+                                <CheckBox x:Name="CursorFocusBox" Content="Foco al hacer clic" Style="{StaticResource QuietRow}" Click="OnCursorChanged"
+                                          ToolTip="En cada clic la imagen se oscurece un instante, menos un círculo alrededor del clic" />
                             </StackPanel>
                         </StackPanel>
 
@@ -1284,6 +1286,7 @@
                             <!-- The pointer the saved video will have, drawn over the scene where the camera shows it (not zoomed with
                                  the picture, so it stays sharp), with the effects of the clicks under it. -->
                             <Canvas x:Name="PointerLayer" IsHitTestVisible="False" Visibility="Collapsed">
+                                <Path x:Name="ClickFocus" Visibility="Collapsed" />
                                 <Canvas x:Name="ClickMarks" />
                                 <Canvas x:Name="PointerGlyph">
                                     <Canvas.Effect>
