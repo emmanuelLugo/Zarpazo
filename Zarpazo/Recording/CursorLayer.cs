@@ -130,6 +130,11 @@ internal sealed class CursorLayer
             }
         }
 
+        if (focus is { } spot && At(spot.X, spot.Y, view) is { } centre) // first: under everything else
+        {
+            DrawFocus(picture, width, height, centre, spot.Strength, unit);
+        }
+
         GCHandle pin = GCHandle.Alloc(picture, GCHandleType.Pinned);
         try
         {
@@ -138,10 +143,6 @@ internal sealed class CursorLayer
             graphics.SmoothingMode = SmoothingMode.AntiAlias;
             graphics.PixelOffsetMode = PixelOffsetMode.HighQuality;
 
-            if (focus is { } spot && At(spot.X, spot.Y, view) is { } centre)
-            {
-                DrawFocus(graphics, centre, spot.Strength, unit, width, height);
-            }
             if (tip is { } under)
             {
                 DrawShapes(graphics, under, CursorArt.PointerShapes(_style, pose!.Value), unit, original);
@@ -192,23 +193,45 @@ internal sealed class CursorLayer
         MotionBlur.Sprite(picture, width, height, sprite, size, left, top, (open.X - tip.X, open.Y - tip.Y), (close.X - tip.X, close.Y - tip.Y), samples);
     }
 
-    // Everything darkened but a circle round the click, with a soft edge between.
-    private static void DrawFocus(Graphics graphics, PointF centre, double strength, double unit, int width, int height)
+    // Everything darkened but a circle round the click, with a soft edge between. Done on the bytes, a row per thread: a GDI+
+    // gradient over a whole 1080p picture took about 50 ms a picture.
+    private static void DrawFocus(byte[] picture, int width, int height, PointF centre, double strength, double unit)
     {
-        float inner = (float)(CursorArt.FocusRadius * unit), outer = inner + (float)(CursorArt.FocusFeather * unit);
-        Color dark = Color.FromArgb((int)Math.Round(255 * CursorArt.FocusDim * strength), 0, 0, 0);
-        // One circle past every corner, so no seam: a path gradient runs from its edge (position 0) to its centre (1), dark
-        // out to the soft band and clear inside the inner circle.
-        float reach = Math.Max(outer, Math.Max(Math.Max(centre.X, width - centre.X), Math.Max(centre.Y, height - centre.Y)) * 1.5f) + 2;
-        using var circle = new GraphicsPath();
-        circle.AddEllipse(centre.X - reach, centre.Y - reach, reach * 2, reach * 2);
-        using var band = new PathGradientBrush(circle)
+        double inner = CursorArt.FocusRadius * unit, outer = inner + CursorArt.FocusFeather * unit;
+        double dim = CursorArt.FocusDim * strength;
+        uint far = (uint)Math.Round(256 * (1 - dim)); // what is kept of each colour outside the circle, in 256ths
+        const int Band = 32; // rows per task
+
+        Parallel.For(0, (height + Band - 1) / Band, band =>
         {
-            CenterColor = Color.FromArgb(0, 0, 0, 0),
-            SurroundColors = [dark],
-            Blend = new Blend { Factors = [0, 0, 1, 1], Positions = [0, (reach - outer) / reach, (reach - inner) / reach, 1] },
-        };
-        graphics.FillPath(band, circle);
+            Span<uint> pixels = MemoryMarshal.Cast<byte, uint>(picture.AsSpan());
+            for (int y = band * Band, last = Math.Min(height, y + Band); y < last; y++)
+            {
+                Span<uint> row = pixels.Slice(y * width, width);
+                double dy = y + 0.5 - centre.Y;
+                // Only the stretch of the row inside the circle needs its distance worked out.
+                double half = Math.Abs(dy) < outer ? Math.Sqrt(outer * outer - dy * dy) : -1;
+                int from = half < 0 ? width : Math.Clamp((int)Math.Floor(centre.X - half), 0, width);
+                int to = half < 0 ? width : Math.Clamp((int)Math.Ceiling(centre.X + half), from, width);
+                Scale(row[..from], far);
+                Scale(row[to..], far);
+                for (int x = from; x < to; x++)
+                {
+                    double dx = x + 0.5 - centre.X;
+                    double share = Math.Clamp((Math.Sqrt(dx * dx + dy * dy) - inner) / (outer - inner), 0, 1);
+                    Scale(row.Slice(x, 1), (uint)Math.Round(256 * (1 - dim * share)));
+                }
+            }
+        });
+
+        // Blue and red together, then green, each times keep / 256; the fourth byte left as it is.
+        static void Scale(Span<uint> pixels, uint keep)
+        {
+            foreach (ref uint pixel in pixels)
+            {
+                pixel = (pixel & 0xFF000000) | (((pixel & 0x00FF00FF) * keep >> 8) & 0x00FF00FF) | (((pixel & 0x0000FF00) * keep >> 8) & 0x0000FF00);
+            }
+        }
     }
 
     // seconds: the moment of the original, which sets the gamer rainbow's colour.
