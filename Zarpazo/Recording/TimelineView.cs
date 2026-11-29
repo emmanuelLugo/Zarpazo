@@ -24,11 +24,14 @@ internal sealed class TimelineView : FrameworkElement
 
     private const double ReorderThreshold = 4;
     private const double LabelHeight = 18;
+    private const double WaveHeight = 30;
+    private const double WaveStep = 2; // one point of the waveform every this many pixels
 
     // The label sits on the pictures, so its colours are the same in both themes.
     private static readonly Brush LabelFill = Frozen(Color.FromArgb(0xD1, 0x0F, 0x10, 0x12));
     private static readonly Brush LabelText = Frozen(Color.FromRgb(0xE8, 0xEA, 0xED));
     private static readonly Brush LabelDots = Frozen(Color.FromRgb(0x9B, 0xA1, 0xAA));
+    private static readonly Brush WaveBack = Frozen(Color.FromArgb(0xA6, 0x0F, 0x10, 0x12));
 
     private EditTimeline? _timeline;
     private IReadOnlyList<VideoSegment>? _drawnSegments; // the pieces last drawn, to skip changes that leave them alone
@@ -36,6 +39,9 @@ internal sealed class TimelineView : FrameworkElement
     private double _playhead;
     private int _selected;
     private BitmapSource?[] _thumbnails = Array.Empty<BitmapSource?>();
+    private SoundLevels? _sound;
+    // The playhead redraws everything many times a second: each piece's waveform is worked out once per scale.
+    private readonly Dictionary<VideoSegment, Geometry> _waves = new();
 
     private Gesture _gesture;
     private int _gestureIndex;
@@ -100,6 +106,7 @@ internal sealed class TimelineView : FrameworkElement
                 return;
             }
             _pixelsPerSecond = value;
+            _waves.Clear();
             InvalidateMeasure();
             InvalidateVisual();
         }
@@ -145,6 +152,14 @@ internal sealed class TimelineView : FrameworkElement
     /// <summary>How many pictures have arrived so far.</summary>
     public int ThumbnailCount => _thumbnails.Count(t => t != null);
 
+    /// <summary>How loud the recording is, drawn as a waveform along the pieces; null for none.</summary>
+    public void SetSound(SoundLevels? sound)
+    {
+        _sound = sound;
+        _waves.Clear();
+        InvalidateVisual();
+    }
+
     public double TimeAt(double x) => TimelineLayout.TimeAt(x, _pixelsPerSecond);
 
     protected override Size MeasureOverride(Size availableSize) =>
@@ -159,6 +174,7 @@ internal sealed class TimelineView : FrameworkElement
             return;
         }
         _drawnSegments = _timeline?.Segments;
+        _waves.Clear(); // a side being dragged would pile up one for every pixel it moved
         InvalidateMeasure();
         InvalidateVisual();
     }
@@ -472,6 +488,13 @@ internal sealed class TimelineView : FrameworkElement
                 dc.DrawImage(picture, new Rect(x, rect.Top, tile, rect.Height));
             }
         }
+        if (_sound is { Loud: > 0 })
+        {
+            dc.DrawRectangle(WaveBack, null, new Rect(rect.Left, rect.Bottom - WaveHeight, rect.Width, WaveHeight));
+            dc.PushTransform(new TranslateTransform(left + offsetX, rect.Bottom - WaveHeight));
+            dc.DrawGeometry(LabelText, null, WaveOf(segment));
+            dc.Pop();
+        }
         if (segment.Muted)
         {
             dc.DrawRectangle(palette.Dim, null, rect);
@@ -492,6 +515,32 @@ internal sealed class TimelineView : FrameworkElement
             DrawHandle(dc, palette, rect.Left + 5);
             DrawHandle(dc, palette, rect.Right - 5);
         }
+    }
+
+    // The sound of a piece as a filled shape standing on the bottom of its band, from the piece's left side.
+    private Geometry WaveOf(VideoSegment segment)
+    {
+        if (_waves.TryGetValue(segment, out Geometry? cached))
+        {
+            return cached;
+        }
+
+        double width = segment.PlayLength * _pixelsPerSecond;
+        double secondsPerPixel = segment.Rate / _pixelsPerSecond;
+        var wave = new StreamGeometry();
+        using (StreamGeometryContext context = wave.Open())
+        {
+            context.BeginFigure(new Point(0, WaveHeight), true, true);
+            for (double x = 0; x < width; x += WaveStep)
+            {
+                double from = segment.Start + x * secondsPerPixel;
+                double level = Math.Min(1, _sound!.Loudest(from, from + WaveStep * secondsPerPixel) / _sound.Loud);
+                context.LineTo(new Point(x, WaveHeight - 1 - level * (WaveHeight - 4)), true, false);
+            }
+            context.LineTo(new Point(width, WaveHeight), true, false);
+        }
+        wave.Freeze();
+        return _waves[segment] = wave;
     }
 
     // Its number and length; the dots say the piece can be dragged from up there.

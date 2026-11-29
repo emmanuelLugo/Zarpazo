@@ -45,6 +45,8 @@ public partial class VideoEditWindow : Window
     private string? _lastSaved; // where the video was last saved, for "Mostrar en la carpeta"
     private bool _closed;
     private CursorTrack? _track;
+    private SoundLevels? _sound; // null until read, and for a video without sound
+    private readonly CancellationTokenSource _closing = new();
     private ZoomView _shownView = ZoomView.Full; // what the player shows now, to turn a click on it into a point of the picture
     private bool _aiming; // dragging on the picture to move where a zoom looks
     private bool _showingDepth;
@@ -126,6 +128,7 @@ public partial class VideoEditWindow : Window
         Closed += (_, _) =>
         {
             _closed = true;
+            _closing.Cancel(); // stops reading the sound, which holds the file
             CompositionTarget.Rendering -= OnRendering;
             HistoryWork = _delivery.FinishAsync(CurrentProject); // copying a long recording must not hold the window open
             if (_frameSave.IsEnabled)
@@ -252,7 +255,9 @@ public partial class VideoEditWindow : Window
             SetPlayhead(0);
             UpdateScale();
             RefreshState();
+            Task sound = LoadSoundAsync();
             await LoadThumbnailsAsync(clip);
+            await sound;
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
@@ -280,6 +285,26 @@ public partial class VideoEditWindow : Window
     }
 
     // Pictures for the blocks, evenly over the video. They arrive one by one and the blocks fill in as they do.
+    // Read in the background: the editor works meanwhile, and the waveform shows when it is ready.
+    private async Task LoadSoundAsync()
+    {
+        CancellationToken stop = _closing.Token;
+        try
+        {
+            SoundLevels? sound = await Task.Run(() => SoundLevels.Read(_source, stop), stop);
+            if (!_closed)
+            {
+                _sound = sound;
+                View.SetSound(sound);
+                RefreshState();
+            }
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // Closed meanwhile, or a sound Windows cannot decode: the editor does without the waveform.
+        }
+    }
+
     private async Task LoadThumbnailsAsync(MediaClip clip)
     {
         try

@@ -8,6 +8,7 @@ El flujo de publicación lee la sección de la versión que se etiqueta (`## [0.
 
 ### Añadido
 - Editor de video: mientras se prepara el video se ve cuánto falta, y se puede cancelar con el botón «Cancelar» o con Esc.
+- Editor de video: la línea de tiempo muestra la forma de onda del sonido, para ver dónde se habla y cortar con precisión.
 
 ## [0.14.0] - 2026-11-26
 
