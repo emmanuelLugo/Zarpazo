@@ -34,7 +34,7 @@ internal sealed class VideoProject
 
     public VideoLook? Look { get; set; }
 
-    public sealed record SegmentData(double Start, double End, bool Muted, double Speed);
+    public sealed record SegmentData(double Start, double End, bool Muted, double Speed, double Volume = 1);
 
     public sealed record ZoomData(double Start, double End, double Scale, double FocusX, double FocusY);
 
@@ -48,7 +48,7 @@ internal sealed class VideoProject
     public static VideoProject Capture(EditTimeline timeline, VideoLook look) => new()
     {
         SourceDuration = timeline.SourceDuration,
-        Segments = [.. timeline.Segments.Select(segment => new SegmentData(segment.Start, segment.End, segment.Muted, segment.Speed))],
+        Segments = [.. timeline.Segments.Select(segment => new SegmentData(segment.Start, segment.End, segment.Muted, segment.Speed, segment.Volume))],
         Zooms = [.. timeline.Zooms.Select(zoom => new ZoomData(zoom.Start, zoom.End, zoom.Scale, zoom.FocusX, zoom.FocusY))],
         Overlays = [.. timeline.Overlays.Select(overlay => new OverlayData((int)overlay.Kind, overlay.Start, overlay.End, overlay.X, overlay.Y,
             overlay.X2, overlay.Y2, overlay.Text, overlay.Ink.A == 0 ? null : overlay.Ink.ToString(), overlay.Size))],
@@ -60,7 +60,7 @@ internal sealed class VideoProject
     public VideoAspect ToAspect() => Enum.IsDefined((VideoAspect)Aspect) ? (VideoAspect)Aspect : VideoAspect.Original;
 
     public IReadOnlyList<VideoSegment> ToSegments() =>
-        [.. Segments.Select(segment => new VideoSegment(segment.Start, segment.End, segment.Muted, segment.Speed))];
+        [.. Segments.Select(segment => new VideoSegment(segment.Start, segment.End, segment.Muted, segment.Speed, segment.Volume))];
 
     public IReadOnlyList<ZoomRegion> ToZooms() =>
         [.. Zooms.Select(zoom => new ZoomRegion(zoom.Start, zoom.End, zoom.Scale, zoom.FocusX, zoom.FocusY))];

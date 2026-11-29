@@ -1353,6 +1353,13 @@
                                 ToolTip="Silenciar la parte seleccionada (M)">
                             <Path x:Name="MuteIcon" Style="{StaticResource Glyph}" Data="{StaticResource SoundGlyph}" />
                         </Button>
+                        <Button x:Name="VolumeButton" Style="{StaticResource IconButton}" Click="OnVolumeButton" IsEnabled="False"
+                                AutomationProperties.Name="Volumen" ToolTip="Volumen de la parte seleccionada">
+                            <TextBlock x:Name="VolumeText" Text="100%" FontSize="10.5" FontWeight="SemiBold" />
+                            <Button.ContextMenu>
+                                <ContextMenu x:Name="VolumeMenu" Placement="Top" Opened="OnVolumeMenuOpened" />
+                            </Button.ContextMenu>
+                        </Button>
                         <Button x:Name="SpeedButton" Style="{StaticResource IconButton}" Click="OnSpeedButton" IsEnabled="False"
                                 ToolTip="Velocidad de la parte seleccionada: más rápida para lo que es largo, más lenta para lo que pasa rápido">
                             <TextBlock x:Name="SpeedText" Text="1×" FontSize="11" FontWeight="SemiBold" />
@@ -1417,6 +1424,7 @@
                                 <MenuItem Header="Quitar lo posterior de esta parte" InputGestureText="W" Click="OnCutAfter" />
                                 <MenuItem Header="Duplicar" InputGestureText="Ctrl+D" Click="OnDuplicate" />
                                 <MenuItem x:Name="MuteMenuItem" Header="Silenciar" InputGestureText="M" Click="OnMute" />
+                                <MenuItem x:Name="VolumeMenuItem" Header="Volumen" />
                                 <MenuItem x:Name="SpeedMenuItem" Header="Velocidad" />
                                 <Separator />
                                 <MenuItem x:Name="MoveLeftMenuItem" Header="Mover antes" InputGestureText="Alt+←" Click="OnMoveLeft" />

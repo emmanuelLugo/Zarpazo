@@ -66,16 +66,16 @@ internal static class VideoExporter
         CursorLayer? pointer = CursorLayer.For(track, cursor, segments, area);
         OverlayLayer? drawn = OverlayLayer.For(overlays, segments, area);
         bool cropped = area is { IsWhole: false };
-        // Windows' editing engine cannot change speed either.
-        bool retimed = segments.Any(segment => segment.IsRetimed);
-        if (camera.IsEmpty && !framed && pointer == null && drawn == null && !cropped && !retimed && !letterboxed && output.IsDefault
+        // Windows' editing engine cannot change speed either, nor raise the volume without crackle.
+        bool resounded = segments.Any(segment => segment.IsRetimed || segment.Gain != 1);
+        if (camera.IsEmpty && !framed && pointer == null && drawn == null && !cropped && !resounded && !letterboxed && output.IsDefault
             && segments.Count <= MaxJoinedPieces)
         {
             await ExportAsync(source, target, segments, progress, cancel);
             return;
         }
 
-        bool whole = segments.Count == 1 && segments[0].Start <= 0 && segments[0].End >= sourceDuration - 0.001 && !segments[0].Muted && !segments[0].IsRetimed;
+        bool whole = segments.Count == 1 && segments[0].Start <= 0 && segments[0].End >= sourceDuration - 0.001 && !segments[0].Muted && !resounded;
         await ZoomRenderer.RenderAsync(source, target, camera, frame, progress, pointer, crop, whole ? null : new PlayClock(segments), drawn,
             output, aspect, motionBlur, cancel);
     }
@@ -108,7 +108,7 @@ internal static class VideoExporter
 
             clip.TrimTimeFromStart = start;
             clip.TrimTimeFromEnd = length - end;
-            clip.Volume = segment.Muted ? 0 : 1; // a retimed piece keeps its sound here: the renderer stretches it
+            clip.Volume = segment.Muted ? 0 : 1;
             composition.Clips.Add(clip);
         }
 

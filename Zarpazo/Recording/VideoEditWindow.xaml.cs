@@ -670,10 +670,14 @@ public partial class VideoEditWindow : Window
         EnsurePlayheadVisible();
     }
 
-    // A piece plays at its speed, and without sound when muted. (Whether the preview keeps the pitch at another speed is up to Windows' player; the saved video does.)
+    private const double PlayerVolume = 0.5; // the player's usual one
+
+    // A piece plays at its speed and volume, and without sound when muted. (Whether the preview keeps the pitch at another speed is up to Windows' player; the saved video does.)
     private void ApplyPieceSound(VideoSegment piece)
     {
         Player.IsMuted = piece.Muted;
+        // The player's own full volume is 1 and it plays at half: louder than twice cannot be heard until the video is saved.
+        Player.Volume = Math.Min(1, PlayerVolume * piece.Gain);
         Player.SpeedRatio = piece.Rate;
     }
 
@@ -903,6 +907,43 @@ public partial class VideoEditWindow : Window
         }
     }
 
+    private void OnVolumeButton(object sender, RoutedEventArgs e)
+    {
+        FillVolumeMenu(VolumeMenu.Items); // before it opens, so it opens at its size
+        VolumeMenu.PlacementTarget = VolumeButton;
+        VolumeMenu.IsOpen = true;
+    }
+
+    private void OnVolumeMenuOpened(object sender, RoutedEventArgs e) => FillVolumeMenu(VolumeMenu.Items);
+
+    // The volumes offered, the selected piece's checked.
+    private void FillVolumeMenu(ItemCollection items)
+    {
+        items.Clear();
+        int index = View.SelectedIndex;
+        double current = _timeline != null && index >= 0 && index < _timeline.Segments.Count ? _timeline.Segments[index].Gain : 1;
+        foreach (double volume in VideoSegment.Volumes)
+        {
+            var item = new MenuItem
+            {
+                Header = volume == 1 ? "100 % (normal)" : $"{volume * 100:0} %",
+                IsCheckable = true,
+                IsChecked = volume == current,
+            };
+            item.Click += (_, _) => SetSelectedVolume(volume);
+            items.Add(item);
+        }
+    }
+
+    private void SetSelectedVolume(double volume)
+    {
+        int index = View.SelectedIndex;
+        if (CanEdit && index >= 0 && index < _timeline!.Segments.Count && _timeline.SetVolume(index, volume) && _playing && index == _playIndex)
+        {
+            ApplyPieceSound(_timeline.Segments[index]); // the piece playing now is heard at once
+        }
+    }
+
     private void OnMoveLeft(object sender, RoutedEventArgs e) => MoveSelected(-1);
 
     private void OnMoveRight(object sender, RoutedEventArgs e) => MoveSelected(1);
@@ -1078,6 +1119,7 @@ public partial class VideoEditWindow : Window
         DuplicateButton.IsEnabled = hasSelection;
         MuteButton.IsEnabled = hasSelection;
         SpeedButton.IsEnabled = SpeedMenuItem.IsEnabled = hasSelection;
+        VolumeButton.IsEnabled = VolumeMenuItem.IsEnabled = hasSelection && !_timeline.Segments[selected].Muted;
         PausesButton.IsEnabled = free && _sound != null;
         MoveLeftMenuItem.IsEnabled = hasSelection && selected > 0;
         MoveRightMenuItem.IsEnabled = hasSelection && selected < count - 1;
@@ -1107,6 +1149,8 @@ public partial class VideoEditWindow : Window
         double speed = hasSelection ? _timeline.Segments[selected].Rate : 1;
         SpeedText.Text = TimeText.Speed(speed);
         FillSpeedMenu(SpeedMenuItem.Items);
+        VolumeText.Text = $"{(hasSelection ? _timeline.Segments[selected].Gain : 1) * 100:0}%";
+        FillVolumeMenu(VolumeMenuItem.Items);
         UpdatePositionText();
 
         if (_busy)

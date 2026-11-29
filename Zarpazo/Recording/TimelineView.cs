@@ -528,6 +528,7 @@ internal sealed class TimelineView : FrameworkElement
         {
             DrawLabel(dc, palette, rect, $"{index + 1} · {TimeText.Format(segment.PlayLength)}"
                 + (segment.IsRetimed ? $" · {TimeText.Speed(segment.Rate)}" : "")
+                + (segment.Gain != 1 && !segment.Muted ? $" · volumen {segment.Gain * 100:0} %" : "")
                 + (segment.Muted ? " · sin sonido" : ""));
         }
         dc.Pop();
@@ -559,7 +560,7 @@ internal sealed class TimelineView : FrameworkElement
             for (double x = 0; x < width; x += WaveStep)
             {
                 double from = segment.Start + x * secondsPerPixel;
-                double level = Math.Min(1, _sound!.Loudest(from, from + WaveStep * secondsPerPixel) / _sound.Loud);
+                double level = Math.Min(1, _sound!.Loudest(from, from + WaveStep * secondsPerPixel) * segment.Gain / _sound.Loud);
                 context.LineTo(new Point(x, WaveHeight - 1 - level * (WaveHeight - 4)), true, false);
             }
             context.LineTo(new Point(width, WaveHeight), true, false);

@@ -72,7 +72,7 @@ internal sealed class EditTimeline
 
     /// <summary>True when the pieces are no longer just the whole recording.</summary>
     public bool IsEdited => _segments.Length != 1 || _segments[0].Start > 0 || _segments[0].End < SourceDuration || _segments[0].Muted
-        || _segments[0].IsRetimed;
+        || _segments[0].IsRetimed || _segments[0].Gain != 1;
 
     /// <summary>True when the edit is no longer as it opened: pieces, zooms, crop or overlays other than the ones it started with.</summary>
     public bool HasChanges => !_segments.SequenceEqual(_startSegments) || !_zooms.SequenceEqual(_startZooms) || _crop != _startCrop
@@ -224,6 +224,10 @@ internal sealed class EditTimeline
     }
 
     public bool SetMuted(int index, bool muted) => IsValid(index) && Replace(index, _segments[index] with { Muted = muted });
+
+    /// <summary>Changes how loud a piece plays, within the volumes offered. Returns false when nothing changed.</summary>
+    public bool SetVolume(int index, double volume) =>
+        IsValid(index) && Replace(index, _segments[index] with { Volume = Math.Clamp(volume, VideoSegment.Volumes[0], VideoSegment.Volumes[^1]) });
 
     /// <summary>Changes how fast a piece plays, within the speeds offered. Returns false when nothing changed.</summary>
     public bool SetSpeed(int index, double speed) =>
@@ -384,6 +388,7 @@ internal sealed class EditTimeline
                 Start = Math.Clamp(segment.Start, 0, SourceDuration),
                 End = Math.Clamp(segment.End, 0, SourceDuration),
                 Speed = Array.IndexOf(VideoSegment.Speeds, segment.Speed) >= 0 ? segment.Speed : 1,
+                Volume = Array.IndexOf(VideoSegment.Volumes, segment.Volume) >= 0 ? segment.Volume : 1,
             })
             .Where(segment => segment.Length >= MinSeconds)];
         _segments = _startSegments = kept.Length > 0 ? kept : [new VideoSegment(0, SourceDuration)];

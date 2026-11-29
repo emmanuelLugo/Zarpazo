@@ -183,6 +183,20 @@ public sealed class VideoExporterTests : IClassFixture<SampleVideos>, IDisposabl
     }
 
     [Fact]
+    public async Task Each_part_sounds_at_its_own_volume_without_going_past_the_top()
+    {
+        string target = Path.Combine(_folder, "volume.mp4");
+
+        // The sample's tone reaches 6000.
+        await VideoExporter.ExportAsync(_samples.WithSound, target,
+            [Part(0, 1) with { Volume = 0.25 }, new VideoSegment(1, 2), Part(2, 3) with { Volume = 3 }], [], 3, frame: null);
+
+        Assert.InRange(LoudestIn(target, 0.2, 0.8), 1000, 2200);
+        Assert.InRange(LoudestIn(target, 1.2, 1.8), 5000, 7200);
+        Assert.InRange(LoudestIn(target, 2.2, 2.8), 14000, 31000);
+    }
+
+    [Fact]
     public async Task A_part_can_be_used_twice()
     {
         string target = Path.Combine(_folder, "twice.mp4");

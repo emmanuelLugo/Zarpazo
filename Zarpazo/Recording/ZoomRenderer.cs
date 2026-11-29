@@ -256,7 +256,7 @@ internal static class ZoomRenderer
 
     /// <summary>
     /// Writes the sound of the pieces of the recording on the finished video's clock: each at its own place, the faster or
-    /// slower ones stretched to their new length without changing their pitch, and quiet where a piece is muted.
+    /// slower ones stretched to their new length without changing their pitch, each at its volume, and quiet where a piece is muted.
     /// </summary>
     private static async Task WriteEditedSoundAsync(string source, PlayClock clock, SoundLine line, CancellationToken cancel)
     {
@@ -286,6 +286,7 @@ internal static class ZoomRenderer
 
                 TimeStretcher? stretcher = piece.IsRetimed ? new TimeStretcher(piece.Rate) : null;
                 long stretched = 0; // samples of stretched sound written for this piece
+                var volume = new VolumeChange(piece.Gain);
                 async Task WriteStretchedAsync(byte[] sound)
                 {
                     if (sound.Length > 0)
@@ -314,7 +315,7 @@ internal static class ZoomRenderer
                     int to = (int)Math.Clamp(Math.Round((piece.End - at) * Rate), 0, frames);
                     if (to > from)
                     {
-                        byte[] part = from == 0 && to == frames ? pcm : pcm[(from * BytesPerFrame)..(to * BytesPerFrame)];
+                        byte[] part = volume.Apply(from == 0 && to == frames ? pcm : pcm[(from * BytesPerFrame)..(to * BytesPerFrame)]);
                         if (stretcher != null)
                         {
                             await WriteStretchedAsync(stretcher.Process(part));

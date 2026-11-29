@@ -300,4 +300,31 @@ public sealed class EditTimelineTests
         Assert.False(timeline.CutAfter(10));
         Assert.Equal(2, timeline.Segments.Count);
     }
+
+    [Fact]
+    public void A_pieces_volume_is_an_edit_that_is_kept_and_undone()
+    {
+        var timeline = new EditTimeline(10);
+
+        Assert.True(timeline.SetVolume(0, 9)); // held to the loudest offered
+        Assert.Equal(3, timeline.Segments[0].Gain);
+        Assert.True(timeline.IsEdited && timeline.HasChanges);
+
+        VideoProject saved = VideoProject.FromJson(VideoProject.Capture(timeline, VideoLook.Default).ToJson())!;
+        Assert.Equal(3, saved.ToSegments()[0].Volume);
+
+        timeline.Undo();
+        Assert.False(timeline.IsEdited);
+    }
+
+    [Fact]
+    public void A_project_kept_before_volumes_existed_plays_as_recorded()
+    {
+        VideoProject old = VideoProject.FromJson("""{"Version":1,"Segments":[{"Start":0,"End":5,"Muted":false,"Speed":1}]}""")!;
+        var timeline = new EditTimeline(10);
+
+        timeline.Load(old.ToSegments(), [], VideoCrop.None, [], VideoLook.Default);
+
+        Assert.Equal(new VideoSegment(0, 5), timeline.Segments[0]);
+    }
 }
