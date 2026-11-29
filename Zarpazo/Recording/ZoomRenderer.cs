@@ -81,7 +81,7 @@ internal static class ZoomRenderer
                 FrameBackdrop.RenderBar(frame, layout.Value), border);
         }
 
-        var writer = new Mp4Writer(target, outWidth, outHeight, fps, withAudio, bitsPerPixel, live: false);
+        var writer = new Mp4Writer(target, outWidth, outHeight, fps, withAudio, bitsPerPixel, live: false, output.EncoderQuality);
         writer.Start();
         using var cancel = CancellationTokenSource.CreateLinkedTokenSource(stop);
         Exception? failure = null;

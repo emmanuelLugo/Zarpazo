@@ -32,6 +32,18 @@ internal sealed record VideoExportOptions(ExportResolution Resolution, ExportQua
         _ => 1,
     };
 
+    /// <summary>
+    /// The encoder's constant quality (0-100): each picture gets the data it needs, so a still screen weighs little. Measured
+    /// 2026-11-29 on a minute of 1080p with zooms: 80 looked the same as the 4.4 Mbps "Equilibrada" (VMAF 97.0 against 97.8,
+    /// worst picture as good) at 21 MB instead of 35.
+    /// </summary>
+    public int EncoderQuality => Quality switch
+    {
+        ExportQuality.Light => 70,
+        ExportQuality.High => 90,
+        _ => 80,
+    };
+
     /// <summary>The size of the video for a picture of <paramref name="width"/> x <paramref name="height"/>; both even, as H.264 needs.</summary>
     public (int Width, int Height) SizeFor(int width, int height) =>
         Scale >= 1 ? (width, height) : (Even(width * Scale), Even(height * Scale));

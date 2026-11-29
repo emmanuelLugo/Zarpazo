@@ -22,6 +22,9 @@ internal sealed class Mp4Writer
     private const uint MaxBitrate = 24_000_000;
     private const uint AudioBitrate = 128_000;
     private static readonly Guid MfDefaultStride = new("644b4e48-1e02-4516-b0eb-c01ca9d49ac6");
+    private static readonly Guid RateControlMode = new("1c0608e9-370c-4710-8a58-cb6181c42423"); // CODECAPI_AVEncCommonRateControlMode
+    private static readonly Guid CommonQuality = new("fcbf57a3-7ea5-4b0c-9644-69b40c39c391"); // CODECAPI_AVEncCommonQuality
+    private const uint RateControlQuality = 3; // eAVEncCommonRateControlMode_Quality
 
     private readonly string _path;
     private readonly int _fps;
@@ -41,7 +44,11 @@ internal sealed class Mp4Writer
     /// True while recording: a picture the encoder has no room for is dropped, so the capture never waits. False when
     /// re-encoding a file: <see cref="AddVideoAsync"/> and <see cref="AddAudioAsync"/> wait for room instead, and nothing is lost.
     /// </param>
-    public Mp4Writer(string path, int width, int height, int fps, bool withAudio, double bitsPerPixelPerFrame = 0.12, bool live = true)
+    /// <param name="quality">
+    /// Constant quality, 0-100, instead of a constant bitrate: a still screen then weighs far less for the same look. Null
+    /// while recording, where the bitrate keeps the size predictable.
+    /// </param>
+    public Mp4Writer(string path, int width, int height, int fps, bool withAudio, double bitsPerPixelPerFrame = 0.12, bool live = true, int? quality = null)
     {
         if (width % 2 != 0 || height % 2 != 0)
         {
@@ -84,6 +91,12 @@ internal sealed class Mp4Writer
         _profile.Video.FrameRate.Numerator = (uint)fps;
         _profile.Video.FrameRate.Denominator = 1;
         _profile.Video.Bitrate = (uint)Math.Clamp(width * height * fps * bitsPerPixelPerFrame, MinBitrate, MaxBitrate);
+        if (quality is { } level)
+        {
+            // An encoder without this mode keeps to the bitrate above.
+            _profile.Video.Properties[RateControlMode] = RateControlQuality;
+            _profile.Video.Properties[CommonQuality] = (uint)Math.Clamp(level, 0, 100);
+        }
         _profile.Audio = withAudio ? AudioEncodingProperties.CreateAac(AudioSampleRate, AudioChannels, AudioBitrate) : null;
     }
 
