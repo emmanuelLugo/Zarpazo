@@ -166,6 +166,23 @@ public sealed class VideoExporterTests : IClassFixture<SampleVideos>, IDisposabl
     }
 
     [Fact]
+    public async Task Many_parts_save_quickly_in_the_order_given_with_their_sound()
+    {
+        string target = Path.Combine(_folder, "many.mp4");
+        // Forty bits of 0.2 s: the bright last second first, then going back to the dark start, one of them muted.
+        VideoSegment[] parts = [.. Enumerable.Range(0, 40).Select(i => Part(2.4 - i % 4 * 0.8, 2.6 - i % 4 * 0.8))];
+        parts[1] = parts[1] with { Muted = true };
+
+        await VideoExporter.ExportAsync(_samples.WithSound, target, parts).WaitAsync(TimeSpan.FromSeconds(60));
+
+        Assert.InRange((await OpenAsync(target)).OriginalDuration.TotalSeconds, 7.7, 8.3);
+        Assert.InRange(await FirstPictureBrightnessAsync(target), 100, 255);
+        Assert.True(LoudestIn(target, 0.02, 0.18) > 2000, "the first part has its sound");
+        Assert.True(LoudestIn(target, 0.22, 0.38) < 500, "the muted part is quiet");
+        Assert.True(LoudestIn(target, 7.6, 7.9) > 2000, "the sound reaches the end, after going back many times");
+    }
+
+    [Fact]
     public async Task A_part_can_be_used_twice()
     {
         string target = Path.Combine(_folder, "twice.mp4");

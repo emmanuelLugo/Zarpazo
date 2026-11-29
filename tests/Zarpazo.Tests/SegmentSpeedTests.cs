@@ -114,22 +114,17 @@ public sealed class SegmentSpeedTests
     }
 
     [Fact]
-    public void The_render_clock_maps_the_finished_video_onto_the_joined_pieces()
+    public void The_render_clock_maps_the_finished_video_onto_the_pieces_of_the_recording()
     {
-        // Joined file: 0-2 s is the first piece, 2-6 s the second; the second plays at 2x, so the video lasts 4 s.
-        var clock = new PlayClock([new VideoSegment(0, 2), new VideoSegment(10, 14, Speed: 2)]);
+        // 10-12 s of the recording, then 0-4 s at 2x (moved to the end), so the video lasts 4 s.
+        var clock = new PlayClock([new VideoSegment(10, 12), new VideoSegment(0, 4, Speed: 2)]);
 
         Assert.Equal(4, clock.Duration);
-        Assert.Equal(6, clock.InputDuration);
-        Assert.Equal(1, clock.ToInput(1));
-        Assert.Equal(4, clock.ToInput(3));  // 1 s into the fast piece is 2 s into it
-        Assert.Equal(6, clock.ToInput(99)); // never past the end
-        Assert.Equal(3, clock.ToPlay(4));
-        Assert.False(clock.IsRetimedAt(1));
-        Assert.True(clock.IsRetimedAt(3));
+        Assert.Equal(11, clock.ToInput(1));
+        Assert.Equal(0, clock.ToInput(2));  // the second piece begins
+        Assert.Equal(2, clock.ToInput(3));  // 1 s into the fast piece is 2 s into it
+        Assert.Equal(4, clock.ToInput(99)); // never past the end
         Assert.Equal(2, clock.Count);
-        Assert.Equal(1, clock.PieceAt(3));
-        Assert.Equal(2, clock.InputEnd(0));
         Assert.Equal(2, clock.PlayStart(1));
     }
 

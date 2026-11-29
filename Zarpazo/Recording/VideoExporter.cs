@@ -9,10 +9,14 @@ namespace Zarpazo.Recording;
 /// <summary>Writes an edited video: the pieces of a recording joined in order, with the editing engine that comes with Windows, and the zooms, frame, pointer and crop.</summary>
 internal static class VideoExporter
 {
+    // Windows' editing engine takes ever longer for each piece it joins (60 pieces: 13 s for a 15 s video; 150 did not
+    // finish in 2 minutes). Past this many, the pieces are drawn straight from the recording instead.
+    private const int MaxJoinedPieces = 10;
+
     /// <summary>
     /// Writes <paramref name="target"/> with the <paramref name="segments"/> of <paramref name="source"/> one after the other,
-    /// and the <paramref name="zooms"/> applied. The pieces are joined first (into a file next to the target, removed after)
-    /// and the zooms drawn on the joined video; with nothing cut, straight from the recording.
+    /// and the <paramref name="zooms"/> applied. With nothing to draw and few pieces, Windows' editing engine joins them;
+    /// otherwise every picture is drawn straight from the pieces of the recording, encoded once.
     /// </summary>
     /// <param name="progress">Reports 0 to 1 while it works.</param>
     public static async Task ExportAsync(string source, string target, IReadOnlyList<VideoSegment> segments, IReadOnlyList<ZoomRegion> zooms,
@@ -62,35 +66,18 @@ internal static class VideoExporter
         CursorLayer? pointer = CursorLayer.For(track, cursor, segments, area);
         OverlayLayer? drawn = OverlayLayer.For(overlays, segments, area);
         bool cropped = area is { IsWhole: false };
-        // Windows' editing engine cannot change speed: retimed pieces are joined as recorded and the renderer plays them faster or
-        // slower, pictures and sound.
+        // Windows' editing engine cannot change speed either.
         bool retimed = segments.Any(segment => segment.IsRetimed);
-        if (camera.IsEmpty && !framed && pointer == null && drawn == null && !cropped && !retimed && !letterboxed && output.IsDefault)
+        if (camera.IsEmpty && !framed && pointer == null && drawn == null && !cropped && !retimed && !letterboxed && output.IsDefault
+            && segments.Count <= MaxJoinedPieces)
         {
             await ExportAsync(source, target, segments, progress, cancel);
             return;
         }
 
         bool whole = segments.Count == 1 && segments[0].Start <= 0 && segments[0].End >= sourceDuration - 0.001 && !segments[0].Muted && !segments[0].IsRetimed;
-        if (whole)
-        {
-            await ZoomRenderer.RenderAsync(source, target, camera, frame, progress, pointer, crop, overlays: drawn, output: output, aspect: aspect,
-                motionBlur: motionBlur, stop: cancel);
-            return;
-        }
-
-        // Joining is quick next to drawing every picture again, so it takes the first fifth of the bar.
-        string joined = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(target))!, Path.GetFileNameWithoutExtension(target) + ".partes.mp4");
-        try
-        {
-            await ExportAsync(source, joined, segments, new Progress<double>(value => progress?.Report(value * 0.2)), cancel);
-            await ZoomRenderer.RenderAsync(joined, target, camera, frame, new Progress<double>(value => progress?.Report(0.2 + value * 0.8)), pointer, crop,
-                retimed ? new PlayClock(segments) : null, drawn, output, aspect, motionBlur, cancel);
-        }
-        finally
-        {
-            TryDelete(joined);
-        }
+        await ZoomRenderer.RenderAsync(source, target, camera, frame, progress, pointer, crop, whole ? null : new PlayClock(segments), drawn,
+            output, aspect, motionBlur, cancel);
     }
 
     /// <summary>Writes <paramref name="target"/> with the <paramref name="segments"/> of <paramref name="source"/> one after the other.</summary>

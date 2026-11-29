@@ -26,9 +26,9 @@ internal static class ZoomRenderer
     /// <param name="cursor">The pointer to draw over every picture; null for none.</param>
     /// <param name="crop">The part of each picture that is kept; the video takes its size. The camera's views and the
     /// frame are then in shares of the cropped picture (see <see cref="CropArea"/>).</param>
-    /// <param name="clock">When pieces of <paramref name="source"/> play faster or slower: which moment of it each moment of the
-    /// result shows. The camera and the pointer are then on the result's clock, and the sound of those pieces is stretched to match. Null plays
-    /// the source as it is.</param>
+    /// <param name="clock">When the video is made of pieces of <paramref name="source"/> (cut, moved, at another speed): which moment
+    /// of it each moment of the result shows. The camera and the pointer are then on the result's clock, and the sound follows
+    /// the same pieces. Null plays the source as it is.</param>
     /// <param name="overlays">The blurs, texts and arrows to draw over every picture, under the pointer; null for none.</param>
     /// <param name="output">The size, quality and frame rate to write; null for the recording's own (see <see cref="VideoExportOptions"/>).
     /// Everything above is worked out at the picture's own size, and the result is made smaller at the end.</param>
@@ -89,6 +89,7 @@ internal static class ZoomRenderer
         // a second of one before the other, so one reader feeding both could wait for room that never comes.
         Task video = Task.Run(async () =>
         {
+            FrameReadAhead? reader = null;
             try
             {
                 // The recording's pictures are not evenly spaced (a 1080p screen takes about as long to copy as there is time
@@ -96,15 +97,30 @@ internal static class ZoomRenderer
                 // has a picture exactly every 1/fps seconds instead: the camera where it is at that instant, over the latest
                 // recorded picture.
                 // The next pictures are decoded on another thread while this one draws the current one.
-                using var reader = new FrameReadAhead(source, sourceWidth, sourceHeight);
                 byte[]? full = shrunk ? new byte[width * height * 4] : null;
                 byte[]? sharp = motionBlur ? new byte[width * height * 4] : null; // a picture the camera moves in, before it is smeared
-                if (!reader.TryTake(out byte[] current, out TimeSpan currentTime))
+                byte[] current = [], next = [];
+                TimeSpan currentTime = default, nextTime = default;
+                bool hasNext = false;
+                // The reader only goes forwards: for a piece from further back (moved or repeated) it starts again.
+                // shortcut: decodes everything up to there each time; seek instead if long videos get many pieces moved around.
+                bool Open()
+                {
+                    reader?.Dispose();
+                    reader = new FrameReadAhead(source, sourceWidth, sourceHeight);
+                    if (!reader.TryTake(out current, out currentTime))
+                    {
+                        return false;
+                    }
+                    hasNext = reader.TryTake(out next, out nextTime);
+                    return true;
+                }
+                if (!Open())
                 {
                     return;
                 }
-                bool hasNext = reader.TryTake(out byte[] next, out TimeSpan nextTime);
                 double frame = 1.0 / fps;
+                double previous = 0; // the moment of the source shown before
                 for (long n = 0; ; n++)
                 {
                     double t = n * frame;
@@ -113,14 +129,20 @@ internal static class ZoomRenderer
                         break;
                     }
                     double at = clock?.ToInput(t) ?? t; // the moment of the source to show
+                    if (at < previous && currentTime.TotalSeconds > at + frame / 2 && !Open())
+                    {
+                        break;
+                    }
+                    previous = at;
                     while (hasNext && nextTime.TotalSeconds <= at + frame / 2)
                     {
-                        reader.Give(current);
+                        cancel.Token.ThrowIfCancellationRequested(); // skipping over a long cut takes a while
+                        reader!.Give(current);
                         current = next;
                         currentTime = nextTime;
                         hasNext = reader.TryTake(out next, out nextTime);
                     }
-                    if (!hasNext && at >= currentTime.TotalSeconds + frame / 2)
+                    if (clock == null && !hasNext && at >= currentTime.TotalSeconds + frame / 2)
                     {
                         break; // the last recorded picture has had its time on screen
                     }
@@ -170,22 +192,26 @@ internal static class ZoomRenderer
                 Interlocked.CompareExchange(ref failure, ex, null);
                 cancel.Cancel();
             }
+            finally
+            {
+                reader?.Dispose();
+            }
         });
 
         Task sound = !withAudio ? Task.CompletedTask : Task.Run(async () =>
         {
             try
             {
-                using var reader = new AudioChunkReader(source);
-                if (clock == null)
+                if (clock != null)
                 {
-                    while (reader.Read(out TimeSpan time) is { } pcm)
-                    {
-                        await writer.AddAudioAsync(pcm, TimeSpan.FromSeconds(Math.Max(0, time.TotalSeconds)), cancel.Token);
-                    }
+                    await WriteEditedSoundAsync(source, clock, new SoundLine(writer, cancel.Token), cancel.Token);
                     return;
                 }
-                await WriteRetimedSoundAsync(reader, clock, new SoundLine(writer, cancel.Token));
+                using var reader = new AudioChunkReader(source);
+                while (reader.Read(out TimeSpan time) is { } pcm)
+                {
+                    await writer.AddAudioAsync(pcm, TimeSpan.FromSeconds(Math.Max(0, time.TotalSeconds)), cancel.Token);
+                }
             }
             catch (OperationCanceledException)
             {
@@ -229,78 +255,92 @@ internal static class ZoomRenderer
     }
 
     /// <summary>
-    /// Writes the sound of the joined file on the finished video's clock: each piece at its own place, the faster or slower ones
-    /// stretched to their new length without changing their pitch, and quiet where a piece is muted.
+    /// Writes the sound of the pieces of the recording on the finished video's clock: each at its own place, the faster or
+    /// slower ones stretched to their new length without changing their pitch, and quiet where a piece is muted.
     /// </summary>
-    private static async Task WriteRetimedSoundAsync(AudioChunkReader reader, PlayClock clock, SoundLine line)
+    private static async Task WriteEditedSoundAsync(string source, PlayClock clock, SoundLine line, CancellationToken cancel)
     {
         const int BytesPerFrame = Mp4Writer.AudioChannels * 2;
-        TimeStretcher? stretcher = null;
-        int stretching = -1;
-        long stretched = 0; // samples of stretched sound written for the piece being stretched
-
-        async Task WriteStretchedAsync(byte[] pcm)
+        const double Rate = Mp4Writer.AudioSampleRate;
+        AudioChunkReader? reader = null;
+        byte[]? pcm = null; // read and not used up: the next piece may need the rest of it
+        double at = 0; // where it starts in the recording
+        double passed = 0; // where the sound read and let go ends
+        try
         {
-            if (pcm.Length > 0)
+            for (int index = 0; index < clock.Count; index++)
             {
-                await line.AddAsync(pcm, clock.PlayStart(stretching) + stretched / (double)Mp4Writer.AudioSampleRate);
-                stretched += pcm.Length / BytesPerFrame;
-            }
-        }
-
-        async Task EndStretchAsync()
-        {
-            if (stretcher != null)
-            {
-                await WriteStretchedAsync(stretcher.Flush());
-                stretcher = null;
-                stretching = -1;
-            }
-        }
-
-        while (reader.Read(out TimeSpan time) is { } pcm)
-        {
-            double at = Math.Max(0, time.TotalSeconds);
-            int frames = pcm.Length / BytesPerFrame;
-            // A piece of sound can run over the end of one piece into the next: it is split where they meet.
-            for (int offset = 0; offset < frames;)
-            {
-                double now = at + offset / (double)Mp4Writer.AudioSampleRate;
-                int index = clock.PieceAt(now);
-                int count = frames - offset;
-                if (index < clock.Count - 1)
-                {
-                    count = Math.Min(count, Math.Max(1, (int)Math.Round((clock.InputEnd(index) - now) * Mp4Writer.AudioSampleRate)));
-                }
-                byte[] part = count == frames ? pcm : pcm[(offset * BytesPerFrame)..((offset + count) * BytesPerFrame)];
-                offset += count;
-
-                if (stretching != index)
-                {
-                    await EndStretchAsync();
-                }
                 VideoSegment piece = clock.Piece(index);
                 if (piece.Muted)
                 {
                     continue; // quiet: filled in when the next sound is written
                 }
-                if (piece.IsRetimed)
+                // The reader only goes forwards: for a piece from further back it starts again.
+                if (reader == null || piece.Start < (pcm != null ? at : passed) - 0.001)
                 {
-                    if (stretcher == null)
-                    {
-                        stretcher = new TimeStretcher(piece.Rate);
-                        stretching = index;
-                        stretched = 0;
-                    }
-                    await WriteStretchedAsync(stretcher.Process(part));
+                    reader?.Dispose();
+                    reader = new AudioChunkReader(source);
+                    pcm = null;
+                    passed = 0;
                 }
-                else
+
+                TimeStretcher? stretcher = piece.IsRetimed ? new TimeStretcher(piece.Rate) : null;
+                long stretched = 0; // samples of stretched sound written for this piece
+                async Task WriteStretchedAsync(byte[] sound)
                 {
-                    await line.AddAsync(part, clock.ToPlay(now));
+                    if (sound.Length > 0)
+                    {
+                        await line.AddAsync(sound, clock.PlayStart(index) + stretched / Rate);
+                        stretched += sound.Length / BytesPerFrame;
+                    }
+                }
+
+                while (true)
+                {
+                    cancel.ThrowIfCancellationRequested();
+                    if (pcm == null)
+                    {
+                        if ((pcm = reader.Read(out TimeSpan time)) == null)
+                        {
+                            break;
+                        }
+                        at = Math.Max(0, time.TotalSeconds);
+                    }
+
+                    // The part of this stretch of sound that falls inside the piece.
+                    int frames = pcm.Length / BytesPerFrame;
+                    double end = at + frames / Rate;
+                    int from = (int)Math.Clamp(Math.Round((piece.Start - at) * Rate), 0, frames);
+                    int to = (int)Math.Clamp(Math.Round((piece.End - at) * Rate), 0, frames);
+                    if (to > from)
+                    {
+                        byte[] part = from == 0 && to == frames ? pcm : pcm[(from * BytesPerFrame)..(to * BytesPerFrame)];
+                        if (stretcher != null)
+                        {
+                            await WriteStretchedAsync(stretcher.Process(part));
+                        }
+                        else
+                        {
+                            await line.AddAsync(part, clock.PlayStart(index) + piece.ToPlay(at + from / Rate));
+                        }
+                    }
+                    if (end > piece.End)
+                    {
+                        break;
+                    }
+                    passed = end;
+                    pcm = null;
+                }
+                if (stretcher != null)
+                {
+                    await WriteStretchedAsync(stretcher.Flush());
                 }
             }
         }
-        await EndStretchAsync();
+        finally
+        {
+            reader?.Dispose();
+        }
         await line.FillToAsync(clock.Duration);
     }
 
