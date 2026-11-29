@@ -175,8 +175,8 @@ internal sealed class CursorMotion
                 }
             }
         }
-        // A dot stays a dot; only the arrow leans.
-        CursorKind kind = _style.Shape == CursorShape.Dot ? CursorKind.Arrow : KindAt(seconds);
+        // A dot or a ring stays round; only the arrows lean.
+        CursorKind kind = CursorArt.IsRound(_style.Shape) ? CursorKind.Arrow : KindAt(seconds);
         double angle = kind == CursorKind.Arrow ? Sample(_angle, seconds) : 0;
         return new CursorPose(x, y, angle, scale, opacity, kind, HeldAt(seconds));
     }

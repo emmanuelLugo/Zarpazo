@@ -215,9 +215,15 @@ internal sealed class CursorLayer
         {
             path.AddEllipse((float)-CursorArt.DotRadius, (float)-CursorArt.DotRadius, (float)CursorArt.DotRadius * 2, (float)CursorArt.DotRadius * 2);
         }
+        else if (_style.Shape == CursorShape.Ring)
+        {
+            // Two circles: the path's alternate fill leaves the inner one empty.
+            path.AddEllipse((float)-CursorArt.RingRadius, (float)-CursorArt.RingRadius, (float)CursorArt.RingRadius * 2, (float)CursorArt.RingRadius * 2);
+            path.AddEllipse((float)-CursorArt.RingHole, (float)-CursorArt.RingHole, (float)CursorArt.RingHole * 2, (float)CursorArt.RingHole * 2);
+        }
         else
         {
-            path.AddPolygon(CursorArt.Outline(pose.Kind).Select(point => new PointF((float)point.X, (float)point.Y)).ToArray());
+            path.AddPolygon(CursorArt.Outline(_style.Shape, pose.Kind).Select(point => new PointF((float)point.X, (float)point.Y)).ToArray());
         }
 
         GraphicsState state = graphics.Save();

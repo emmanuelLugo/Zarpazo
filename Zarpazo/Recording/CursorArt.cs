@@ -47,9 +47,20 @@ internal static class CursorArt
     private static readonly Point[] DownArrow = Turned(DoubleArrow, 45);
     private static readonly Point[] UpArrow = Turned(DoubleArrow, -45);
 
+    /// <summary>The modern arrow: slanted, with a notch instead of a tail.</summary>
+    public static readonly Point[] ModernArrow = [new(0, 0), new(6, 17), new(8.5, 10.5), new(15, 8)];
+
+    /// <summary>The ring's outer and inner radius.</summary>
+    public const double RingRadius = 8;
+    public const double RingHole = 5;
+
+    /// <summary>Round shapes stay the same however the pointer is: they neither lean nor change to a hand or a text beam.</summary>
+    public static bool IsRound(CursorShape shape) => shape is CursorShape.Dot or CursorShape.Ring;
+
     /// <summary>The outline of one of Windows' pointers, as an arrow style draws it.</summary>
-    public static Point[] Outline(CursorKind kind) => kind switch
+    public static Point[] Outline(CursorShape shape, CursorKind kind) => kind switch
     {
+        CursorKind.Arrow when shape == CursorShape.ModernArrow => ModernArrow,
         CursorKind.Hand => Hand,
         CursorKind.Text => TextBeam,
         CursorKind.ResizeHorizontal => DoubleArrow,
@@ -133,7 +144,7 @@ internal static class CursorArt
     public static (Color Fill, Color Edge) Paint(CursorShape shape) => shape switch
     {
         CursorShape.LightArrow => (Colors.White, Ink),
-        CursorShape.Dot => (Colors.White, Color.FromArgb(0xB0, 0x14, 0x14, 0x16)),
+        CursorShape.Dot or CursorShape.Ring => (Colors.White, Color.FromArgb(0xB0, 0x14, 0x14, 0x16)),
         _ => (Ink, Colors.White),
     };
 
@@ -150,8 +161,18 @@ internal static class CursorArt
         {
             return new EllipseGeometry(new Point(0, 0), DotRadius, DotRadius);
         }
+        if (shape == CursorShape.Ring)
+        {
+            var ring = new GeometryGroup
+            {
+                FillRule = FillRule.EvenOdd,
+                Children = { new EllipseGeometry(new Point(0, 0), RingRadius, RingRadius), new EllipseGeometry(new Point(0, 0), RingHole, RingHole) },
+            };
+            ring.Freeze();
+            return ring;
+        }
 
-        Point[] outline = Outline(kind);
+        Point[] outline = Outline(shape, kind);
         var figure = new PathFigure { StartPoint = outline[0], IsClosed = true, IsFilled = true };
         figure.Segments.Add(new PolyLineSegment(outline[1..], isStroked: true));
         var geometry = new PathGeometry([figure]);

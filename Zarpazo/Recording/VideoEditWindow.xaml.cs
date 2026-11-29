@@ -2888,8 +2888,8 @@ public partial class VideoEditWindow : Window
             {
                 Width = 0,
                 Height = 0,
-                // The arrow hangs from its tip; the dot is round its centre.
-                Margin = shape == CursorShape.Dot ? new Thickness(0) : new Thickness(-14, -22, 0, 0),
+                // The arrow hangs from its tip; the dot and the ring are round their centre.
+                Margin = CursorArt.IsRound(shape) ? new Thickness(0) : new Thickness(-14, -22, 0, 0),
                 RenderTransform = new ScaleTransform(1.25, 1.25),
                 Children =
                 {
@@ -2907,6 +2907,8 @@ public partial class VideoEditWindow : Window
                 {
                     CursorShape.LightArrow => "Flecha blanca, como la de Windows; cambia a mano o texto igual que ella",
                     CursorShape.Dot => "Un punto: marca dónde está sin tapar nada",
+                    CursorShape.ModernArrow => "Flecha moderna, inclinada y sin cola. Cambia a mano o texto como en Windows",
+                    CursorShape.Ring => "Un anillo: rodea el punto del clic y deja ver lo que hay debajo",
                     _ => "Flecha negra con borde blanco: se ve sobre ventanas claras y oscuras. Cambia a mano o texto como en Windows",
                 },
             };
@@ -3029,6 +3031,8 @@ public partial class VideoEditWindow : Window
         {
             CursorShape.LightArrow => "Flecha blanca",
             CursorShape.Dot => "Punto",
+            CursorShape.ModernArrow => "Flecha moderna",
+            CursorShape.Ring => "Anillo",
             _ => "Flecha negra",
         };
         CursorClickName.Text = _cursor.Click switch
@@ -3043,11 +3047,11 @@ public partial class VideoEditWindow : Window
         CursorSmoothTile.IsChecked = IsMotion(SmoothMotion);
         CursorCinematicTile.IsChecked = IsMotion(CinematicMotion);
 
-        // A dot looks the same however it leans.
-        bool leans = _cursor.Shape != CursorShape.Dot;
+        // A dot or a ring looks the same however it leans.
+        bool leans = !CursorArt.IsRound(_cursor.Shape);
         CursorSwayRow.IsEnabled = leans;
         CursorSwayRow.Opacity = leans ? 1 : 0.5;
-        CursorSwayRow.ToolTip = leans ? "Cuánto se inclina la flecha al moverse de lado" : "El punto no se inclina: elige una flecha";
+        CursorSwayRow.ToolTip = leans ? "Cuánto se inclina la flecha al moverse de lado" : "Un punto o un anillo no se inclina: elige una flecha";
 
         CursorTints.IsEnabled = _cursor.Click != ClickEffect.None || _cursor.Halo;
         CursorTints.Opacity = CursorTints.IsEnabled ? 1 : 0.5;

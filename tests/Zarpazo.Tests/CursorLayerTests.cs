@@ -69,6 +69,20 @@ public sealed class CursorLayerTests
     }
 
     [Fact]
+    public void The_ring_is_round_the_tip_and_leaves_its_middle_clear()
+    {
+        byte[] picture = Grey();
+
+        CursorLayer.For(StillAt(100, 50), Plain with { Shape = CursorShape.Ring }, [new VideoSegment(0, 5)])!
+            .Draw(picture, Width, Height, 0.5, ZoomView.Full, layout: null);
+
+        Assert.False(Changed(picture, 100, 50)); // the hole, 5 units (10 px) round the tip
+        Assert.True(Changed(picture, 100 + 13, 50)); // the ring itself, 5 to 8 units out
+        Int32Rect box = Drawn(picture);
+        Assert.InRange(box.X + box.Width / 2.0, 97, 103);
+    }
+
+    [Fact]
     public void The_halo_goes_round_the_pointer_when_chosen()
     {
         byte[] bare = Grey();
@@ -188,7 +202,7 @@ public sealed class CursorLayerTests
     public void Every_style_can_be_drawn()
     {
         string? folder = Environment.GetEnvironmentVariable("ZARPAZO_SCREENSHOTS");
-        const int cell = 100;
+        const int cell = 66;
         var sheet = new byte[Width * Height * 4];
         for (int i = 0; i < sheet.Length; i += 4)
         {
@@ -202,15 +216,17 @@ public sealed class CursorLayerTests
             (Plain with { Shape = CursorShape.DarkArrow }, 0.5),
             (Plain with { Shape = CursorShape.LightArrow }, 0.5),
             (Plain with { Shape = CursorShape.Dot }, 0.5),
+            (Plain with { Shape = CursorShape.ModernArrow }, 0.5),
+            (Plain with { Shape = CursorShape.Ring }, 0.5),
             (Plain with { Click = ClickEffect.Ripple }, 1.12),
         ];
         for (int row = 0; row < 2; row++)
         {
             for (int column = 0; column < cells.Length; column++)
             {
-                int x = column * cell + 40, y = row * cell + 30;
+                int x = column * cell + 30, y = row * cell + 30;
                 (CursorStyle style, double seconds) = cells[column];
-                if (row == 1 && column == 3)
+                if (row == 1 && column == cells.Length - 1)
                 {
                     style = style with { Click = ClickEffect.Pulse };
                 }

@@ -11,4 +11,10 @@ internal enum CursorShape
 
     /// <summary>A round dot, for when the arrow would distract.</summary>
     Dot,
+
+    /// <summary>A slanted arrow with no tail, like a map's pointer: dark with a white edge.</summary>
+    ModernArrow,
+
+    /// <summary>A hollow ring round the point that clicks, which leaves what is under it in sight.</summary>
+    Ring,
 }
