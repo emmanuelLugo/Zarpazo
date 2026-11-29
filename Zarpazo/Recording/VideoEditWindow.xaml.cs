@@ -67,6 +67,7 @@ public partial class VideoEditWindow : Window
     private long _presetsClosedAt; // see OnPresets
     private CursorKind _shownKind; // the pointer the preview is drawing
     private readonly List<ShapePath> _clickMarks = [];
+    private System.Windows.Media.Effects.Effect? _pointerShadow; // the drawn pointer's shadow, off while it is the gamer one
     private readonly SolidColorBrush _rippleBrush = new(); // the drawings of the click effects, in the chosen colour
     private readonly SolidColorBrush _pulseBrush = new();
     private FrameLayout? _layout; // where the recording sits in the scene; null without a frame
@@ -2892,7 +2893,14 @@ public partial class VideoEditWindow : Window
                 RenderTransform = new ScaleTransform(1.25, 1.25),
                 Children =
                 {
-                    new ShapePath { Data = geometry, Fill = new SolidColorBrush(edge), Stroke = new SolidColorBrush(edge), StrokeThickness = CursorArt.EdgeWidth * 2, StrokeLineJoin = PenLineJoin.Round },
+                    new ShapePath
+                    {
+                        Data = geometry,
+                        Fill = shape == CursorShape.Gamer ? Rainbow(0, 255) : new SolidColorBrush(edge),
+                        Stroke = shape == CursorShape.Gamer ? Rainbow(0, 255) : new SolidColorBrush(edge),
+                        StrokeThickness = CursorArt.EdgeWidth * 2,
+                        StrokeLineJoin = PenLineJoin.Round,
+                    },
                     new ShapePath { Data = geometry, Fill = new SolidColorBrush(fill) },
                 },
             };
@@ -2908,6 +2916,7 @@ public partial class VideoEditWindow : Window
                     CursorShape.Dot => "Un punto: marca dónde está sin tapar nada",
                     CursorShape.ModernArrow => "Flecha moderna, inclinada y sin cola. Cambia a mano o texto como en Windows",
                     CursorShape.Ring => "Un anillo: rodea el punto del clic y deja ver lo que hay debajo",
+                    CursorShape.Gamer => "Gamer RGB: flecha afilada con borde de neón que recorre el arcoíris mientras el video avanza. Los clics y el halo toman el color de ese momento",
                     _ => "Flecha negra con borde blanco: se ve sobre ventanas claras y oscuras. Cambia a mano o texto como en Windows",
                 },
             };
@@ -3083,6 +3092,7 @@ public partial class VideoEditWindow : Window
             CursorShape.Dot => "Punto",
             CursorShape.ModernArrow => "Flecha moderna",
             CursorShape.Ring => "Anillo",
+            CursorShape.Gamer => "Gamer RGB",
             _ => "Flecha negra",
         };
         CursorClickName.Text = _cursor.Click switch
@@ -3105,7 +3115,8 @@ public partial class VideoEditWindow : Window
         CursorSwayRow.Opacity = leans ? 1 : 0.5;
         CursorSwayRow.ToolTip = leans ? "Cuánto se inclina la flecha al moverse de lado" : "Un punto o un anillo no se inclina: elige una flecha";
 
-        CursorTints.IsEnabled = _cursor.Click != ClickEffect.None || _cursor.Halo;
+        // The gamer pointer colours its clicks with its rainbow.
+        CursorTints.IsEnabled = (_cursor.Click != ClickEffect.None || _cursor.Halo) && _cursor.Shape != CursorShape.Gamer;
         CursorTints.Opacity = CursorTints.IsEnabled ? 1 : 0.5;
         Color tint = CursorArt.TintColor(_cursor.Tint);
         _rippleBrush.Color = tint;
@@ -3198,6 +3209,12 @@ public partial class VideoEditWindow : Window
         _shownKind = CursorKind.Arrow;
         PointerEdge.Fill = PointerEdge.Stroke = new SolidColorBrush(edge);
         PointerEdge.StrokeThickness = CursorArt.EdgeWidth * 2 * _cursor.Edge;
+        bool gamer = _cursor.Shape == CursorShape.Gamer;
+        _pointerShadow ??= PointerGlyph.Effect;
+        PointerGlyph.Effect = gamer ? null : _pointerShadow; // the gamer pointer glows instead
+        PointerGlowWide.Data = PointerGlow.Data = gamer ? geometry : null;
+        PointerGlowWide.StrokeThickness = PointerEdge.StrokeThickness + CursorArt.GlowWidth * 2;
+        PointerGlow.StrokeThickness = PointerEdge.StrokeThickness + CursorArt.GlowWidth;
         PointerEdge.Visibility = _cursor.Edge > 0 ? Visibility.Visible : Visibility.Collapsed;
         PointerFill.Fill = new SolidColorBrush(fill);
     }
@@ -3218,7 +3235,7 @@ public partial class VideoEditWindow : Window
         double original = CursorLayer.ToOriginal(_timeline.Segments, time);
         double unit = CursorLayer.Unit(_cursor, _track!.PointerScale > 0 ? _track.PointerScale : 1, view, _layout);
 
-        Color color = CursorArt.TintColor(_cursor.Tint);
+        Color color = CursorArt.EffectColor(_cursor, original);
         int used = 0;
         void Circles(double x, double y, IEnumerable<ClickShape> shapes)
         {
@@ -3313,8 +3330,33 @@ public partial class VideoEditWindow : Window
         {
             _shownKind = pose.Kind;
             PointerEdge.Data = PointerFill.Data = CursorArt.Geometry(_cursor.Shape, pose.Kind);
+            if (PointerGlow.Data != null)
+            {
+                PointerGlowWide.Data = PointerGlow.Data = PointerEdge.Data;
+            }
+        }
+        if (_cursor.Shape == CursorShape.Gamer)
+        {
+            // The same alphas as the saved video (CursorLayer); the glyph's opacity does the fading here.
+            PointerEdge.Fill = PointerEdge.Stroke = Rainbow(original, 255);
+            PointerGlowWide.Stroke = Rainbow(original, 40);
+            PointerGlow.Stroke = Rainbow(original, 80);
         }
         PointerGlyph.Visibility = Visibility.Visible;
+    }
+
+    // The gamer edge's colours across the pointer at a moment of the original, as CursorLayer draws them.
+    private static LinearGradientBrush Rainbow(double seconds, byte alpha)
+    {
+        Color[] colors = CursorArt.Rainbow(seconds);
+        return new LinearGradientBrush(
+            [.. colors.Select((color, i) => new GradientStop(Color.FromArgb(alpha, color.R, color.G, color.B), i / 2.0))])
+        {
+            MappingMode = BrushMappingMode.Absolute,
+            StartPoint = new Point(0, 0),
+            EndPoint = CursorArt.RainbowEnd,
+            SpreadMethod = GradientSpreadMethod.Reflect,
+        };
     }
 
     private void OnCancel(object sender, RoutedEventArgs e) => Close();

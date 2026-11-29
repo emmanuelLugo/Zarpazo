@@ -727,6 +727,16 @@ public sealed class VideoEditWindowTests : IClassFixture<SampleVideos>, IDisposa
                 Assert.Equal("Flecha moderna", window.CursorShapeName.Text);
                 Shot(window, folder, "editor-cursor-green.png");
 
+                ((System.Windows.Controls.RadioButton)window.CursorFills.Children[0]).IsChecked = true; // its own colour
+                window.CursorEdgeSlider.Value = 1;
+                ((System.Windows.Controls.RadioButton)window.CursorShapes.Children[(int)CursorShape.Gamer]).IsChecked = true;
+                Pump(() => false, 200);
+                Assert.Equal((CursorShape.Gamer, (ClickTint?)null), (window.PointerStyle.Shape, window.PointerStyle.Fill));
+                Assert.Null(window.PointerGlyph.Effect); // it glows instead of casting a shadow
+                Assert.NotNull(window.PointerGlow.Data);
+                Assert.False(window.CursorTints.IsEnabled);
+                Shot(window, folder, "editor-cursor-gamer.png");
+
                 window.CursorCinematicTile.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
                 Assert.True(window.PointerStyle.Smoothing > CursorStyle.Default.Smoothing);
                 ((System.Windows.Controls.RadioButton)window.CursorTints.Children[(int)ClickTint.Red]).IsChecked = true;

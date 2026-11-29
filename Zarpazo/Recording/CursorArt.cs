@@ -50,6 +50,51 @@ internal static class CursorArt
     /// <summary>The modern arrow: slanted, with a notch instead of a tail.</summary>
     public static readonly Point[] ModernArrow = [new(0, 0), new(6, 17), new(8.5, 10.5), new(15, 8)];
 
+    /// <summary>The gamer arrow: swept back like a wing, its tail split in two points.</summary>
+    public static readonly Point[] GamerArrow = [new(0, 0), new(1.2, 19), new(5.4, 14.2), new(11, 18.4), new(8.6, 11.6), new(14.6, 9.6)];
+
+    /// <summary>How long the gamer edge takes to go once round the rainbow.</summary>
+    public const double HueTurnSeconds = 3;
+
+    /// <summary>The gamer edge's colours run across the pointer from its tip to here.</summary>
+    public static readonly Point RainbowEnd = new(12, 20);
+
+    /// <summary>How far the gamer glow reaches past the edge.</summary>
+    public const double GlowWidth = 4;
+
+    private static readonly Color GamerInk = Color.FromRgb(0x0E, 0x0E, 0x14);
+
+    /// <summary>Where the rainbow is at a moment of the recording, in degrees.</summary>
+    public static double HueAt(double seconds) => ((seconds / HueTurnSeconds * 360) % 360 + 360) % 360;
+
+    /// <summary>A bright colour of the rainbow: 0 red, 120 green, 240 blue.</summary>
+    public static Color HueColor(double hue)
+    {
+        hue = ((hue % 360) + 360) % 360;
+        double x = 1 - Math.Abs(hue / 60 % 2 - 1);
+        (double r, double g, double b) = (int)(hue / 60) switch
+        {
+            0 => (1d, x, 0d),
+            1 => (x, 1d, 0d),
+            2 => (0d, 1d, x),
+            3 => (0d, x, 1d),
+            4 => (x, 0d, 1d),
+            _ => (1d, 0d, x),
+        };
+        return Color.FromRgb((byte)Math.Round(r * 255), (byte)Math.Round(g * 255), (byte)Math.Round(b * 255));
+    }
+
+    /// <summary>The gamer edge's three colours at a moment, a third of the rainbow apart, from the tip to the tail.</summary>
+    public static Color[] Rainbow(double seconds)
+    {
+        double hue = HueAt(seconds);
+        return [HueColor(hue), HueColor(hue + 120), HueColor(hue + 240)];
+    }
+
+    /// <summary>The colour of the clicks and the halo: the one chosen, or the gamer rainbow's at that moment.</summary>
+    public static Color EffectColor(CursorStyle style, double seconds) =>
+        style.Shape == CursorShape.Gamer ? HueColor(HueAt(seconds)) : TintColor(style.Tint);
+
     /// <summary>The ring's outer and inner radius.</summary>
     public const double RingRadius = 8;
     public const double RingHole = 5;
@@ -61,6 +106,7 @@ internal static class CursorArt
     public static Point[] Outline(CursorShape shape, CursorKind kind) => kind switch
     {
         CursorKind.Arrow when shape == CursorShape.ModernArrow => ModernArrow,
+        CursorKind.Arrow when shape == CursorShape.Gamer => GamerArrow,
         CursorKind.Hand => Hand,
         CursorKind.Text => TextBeam,
         CursorKind.ResizeHorizontal => DoubleArrow,
@@ -188,6 +234,7 @@ internal static class CursorArt
     {
         CursorShape.LightArrow => (Colors.White, Ink),
         CursorShape.Dot or CursorShape.Ring => (Colors.White, Color.FromArgb(0xB0, 0x14, 0x14, 0x16)),
+        CursorShape.Gamer => (GamerInk, Colors.White), // its edge is the rainbow (see Rainbow)
         _ => (Ink, Colors.White),
     };
 

@@ -125,6 +125,36 @@ public sealed class CursorLayerTests
     }
 
     [Fact]
+    public void The_gamer_pointer_glows_in_colours_that_change_as_the_video_plays()
+    {
+        Assert.Equal(Colors.Red, CursorArt.HueColor(0));
+        Assert.Equal(Color.FromRgb(0, 255, 0), CursorArt.HueColor(120));
+        Assert.Equal(Colors.Blue, CursorArt.HueColor(-120));
+        Assert.Equal(CursorArt.HueAt(0.5), CursorArt.HueAt(0.5 + CursorArt.HueTurnSeconds), 6);
+
+        // Bright, saturated pixels round the pointer, and other ones a moment later.
+        HashSet<(byte, byte, byte)> Vivid(double seconds)
+        {
+            byte[] picture = Grey();
+            CursorLayer.For(StillAt(100, 50), Plain with { Shape = CursorShape.Gamer }, [new VideoSegment(0, 5)])!
+                .Draw(picture, Width, Height, seconds, ZoomView.Full, layout: null);
+            var vivid = new HashSet<(byte, byte, byte)>();
+            for (int i = 0; i < picture.Length; i += 4)
+            {
+                byte b = picture[i], g = picture[i + 1], r = picture[i + 2];
+                if (Math.Max(r, Math.Max(g, b)) - Math.Min(r, Math.Min(g, b)) > 150)
+                {
+                    vivid.Add((r, g, b));
+                }
+            }
+            return vivid;
+        }
+        HashSet<(byte, byte, byte)> now = Vivid(0.5), later = Vivid(0.5 + CursorArt.HueTurnSeconds / 3 / 2);
+        Assert.True(now.Count > 20, $"only {now.Count} vivid colours");
+        Assert.False(now.SetEquals(later));
+    }
+
+    [Fact]
     public void The_halo_goes_round_the_pointer_when_chosen()
     {
         byte[] bare = Grey();
@@ -244,7 +274,7 @@ public sealed class CursorLayerTests
     public void Every_style_can_be_drawn()
     {
         string? folder = Environment.GetEnvironmentVariable("ZARPAZO_SCREENSHOTS");
-        const int cell = 56;
+        const int cell = 48;
         var sheet = new byte[Width * Height * 4];
         for (int i = 0; i < sheet.Length; i += 4)
         {
@@ -261,6 +291,7 @@ public sealed class CursorLayerTests
             (Plain with { Shape = CursorShape.Dot }, 0.5, ClickEffect.None),
             (Plain with { Shape = CursorShape.ModernArrow }, 0.5, ClickEffect.None),
             (Plain with { Shape = CursorShape.Ring }, 0.5, ClickEffect.None),
+            (Plain with { Shape = CursorShape.Gamer }, 0.5, ClickEffect.None),
             (Plain with { Click = ClickEffect.Ripple }, 1.12, ClickEffect.Pulse),
             (Plain with { Click = ClickEffect.Sparks }, 1.2, ClickEffect.DoubleRipple),
         ];

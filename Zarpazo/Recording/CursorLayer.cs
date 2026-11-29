@@ -144,18 +144,18 @@ internal sealed class CursorLayer
             }
             if (tip is { } under)
             {
-                DrawShapes(graphics, under, CursorArt.PointerShapes(_style, pose!.Value), unit);
+                DrawShapes(graphics, under, CursorArt.PointerShapes(_style, pose!.Value), unit, original);
             }
             foreach (ClickMark click in clicks)
             {
                 if (At(click.X, click.Y, view) is { } at)
                 {
-                    DrawShapes(graphics, at, CursorArt.ClickShapes(_style.Click, click), unit);
+                    DrawShapes(graphics, at, CursorArt.ClickShapes(_style.Click, click), unit, original);
                 }
             }
             if (tip is { } point && smear == 1)
             {
-                DrawPointer(graphics, point, pose!.Value, unit);
+                DrawPointer(graphics, point, pose!.Value, unit, original);
             }
         }
         finally
@@ -165,12 +165,12 @@ internal sealed class CursorLayer
 
         if (smear > 1) // over the rest, once GDI+ has let go of the picture
         {
-            DrawSmearedPointer(picture, width, height, tip!.Value, open!.Value, close!.Value, pose!.Value, unit, smear);
+            DrawSmearedPointer(picture, width, height, tip!.Value, open!.Value, close!.Value, pose!.Value, unit, smear, original);
         }
     }
 
     // The pointer drawn once on its own, then laid along its move.
-    private void DrawSmearedPointer(byte[] picture, int width, int height, PointF tip, PointF open, PointF close, CursorPose pose, double unit, int samples)
+    private void DrawSmearedPointer(byte[] picture, int width, int height, PointF tip, PointF open, PointF close, CursorPose pose, double unit, int samples, double seconds)
     {
         int reach = (int)Math.Ceiling(ReachUnits * unit) + 2; // from the tip to the furthest the drawing goes, shadow included
         int size = reach * 2;
@@ -183,7 +183,7 @@ internal sealed class CursorLayer
             using Graphics graphics = Graphics.FromImage(bitmap);
             graphics.SmoothingMode = SmoothingMode.AntiAlias;
             graphics.PixelOffsetMode = PixelOffsetMode.HighQuality;
-            DrawPointer(graphics, new PointF(tip.X - left, tip.Y - top), pose, unit);
+            DrawPointer(graphics, new PointF(tip.X - left, tip.Y - top), pose, unit, seconds);
         }
         finally
         {
@@ -211,9 +211,10 @@ internal sealed class CursorLayer
         graphics.FillPath(band, circle);
     }
 
-    private void DrawShapes(Graphics graphics, PointF at, IEnumerable<ClickShape> shapes, double unit)
+    // seconds: the moment of the original, which sets the gamer rainbow's colour.
+    private void DrawShapes(Graphics graphics, PointF at, IEnumerable<ClickShape> shapes, double unit, double seconds)
     {
-        MediaColor color = CursorArt.TintColor(_style.Tint);
+        MediaColor color = CursorArt.EffectColor(_style, seconds);
         foreach (ClickShape shape in shapes)
         {
             float radius = (float)(shape.Radius * unit);
@@ -239,7 +240,7 @@ internal sealed class CursorLayer
         }
     }
 
-    private void DrawPointer(Graphics graphics, PointF tip, CursorPose pose, double unit)
+    private void DrawPointer(Graphics graphics, PointF tip, CursorPose pose, double unit, double seconds)
     {
         float scale = (float)(unit * pose.Scale);
         using var path = new GraphicsPath();
@@ -263,9 +264,21 @@ internal sealed class CursorLayer
         graphics.RotateTransform((float)pose.Angle);
         graphics.ScaleTransform(scale, scale);
 
-        // A soft shadow: the shape a little lower, twice, the second wider and fainter.
         (MediaColor fill, MediaColor edge) = CursorArt.Paint(_style.Shape, _style.Fill);
-        using (var shadow = new SolidBrush(Color.FromArgb((int)(CursorArt.ShadowAlpha / 2 * pose.Opacity), 0, 0, 0)))
+        bool gamer = _style.Shape == CursorShape.Gamer;
+        float edgeWidth = (float)(CursorArt.EdgeWidth * 2 * _style.Edge);
+        if (gamer)
+        {
+            // A neon glow instead of a shadow: the rainbow edge again, wider and fainter, twice.
+            foreach ((double reach, double alpha) in new[] { (CursorArt.GlowWidth * 2, 40.0), (CursorArt.GlowWidth, 80.0) })
+            {
+                using Brush glowBrush = Rainbow(seconds, alpha * pose.Opacity);
+                using var glow = new Pen(glowBrush, edgeWidth + (float)reach) { LineJoin = LineJoin.Round };
+                graphics.DrawPath(glow, path);
+            }
+        }
+        // A soft shadow: the shape a little lower, twice, the second wider and fainter.
+        else using (var shadow = new SolidBrush(Color.FromArgb((int)(CursorArt.ShadowAlpha / 2 * pose.Opacity), 0, 0, 0)))
         using (var blur = new Pen(Color.FromArgb((int)(CursorArt.ShadowAlpha / 3 * pose.Opacity), 0, 0, 0), (float)(CursorArt.EdgeWidth * 2.5)) { LineJoin = LineJoin.Round })
         {
             GraphicsState flat = graphics.Save();
@@ -275,7 +288,8 @@ internal sealed class CursorLayer
             graphics.Restore(flat);
         }
 
-        using (var edgePen = new Pen(ToDrawing(edge, edge.A * pose.Opacity), (float)(CursorArt.EdgeWidth * 2 * _style.Edge)) { LineJoin = LineJoin.Round })
+        using (Brush edgeBrush = gamer ? Rainbow(seconds, 255 * pose.Opacity) : new SolidBrush(ToDrawing(edge, edge.A * pose.Opacity)))
+        using (var edgePen = new Pen(edgeBrush, edgeWidth) { LineJoin = LineJoin.Round })
         using (var fillBrush = new SolidBrush(ToDrawing(fill, fill.A * pose.Opacity)))
         {
             // The edge is drawn twice as wide and the fill over it, so the edge shows only outside the shape.
@@ -286,6 +300,17 @@ internal sealed class CursorLayer
             graphics.FillPath(fillBrush, path);
         }
         graphics.Restore(state);
+    }
+
+    // The gamer edge's colours across the pointer at this moment; past its ends it runs back rather than jumping.
+    private static LinearGradientBrush Rainbow(double seconds, double alpha)
+    {
+        Color[] colors = CursorArt.Rainbow(seconds).Select(color => ToDrawing(color, alpha)).ToArray();
+        return new LinearGradientBrush(new PointF(0, 0), new PointF((float)CursorArt.RainbowEnd.X, (float)CursorArt.RainbowEnd.Y), colors[0], colors[2])
+        {
+            InterpolationColors = new ColorBlend { Colors = colors, Positions = [0, 0.5f, 1] },
+            WrapMode = WrapMode.TileFlipXY,
+        };
     }
 
     private static Color ToDrawing(MediaColor color, double alpha) =>

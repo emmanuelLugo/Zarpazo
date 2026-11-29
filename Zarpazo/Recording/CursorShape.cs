@@ -17,4 +17,7 @@ internal enum CursorShape
 
     /// <summary>A hollow ring round the point that clicks, which leaves what is under it in sight.</summary>
     Ring,
+
+    /// <summary>A swept, sharp arrow with a neon edge that runs through the rainbow as the video plays, and a glow of it.</summary>
+    Gamer,
 }

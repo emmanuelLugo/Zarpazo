@@ -1292,6 +1292,9 @@
                                     <Canvas.Effect>
                                         <DropShadowEffect ShadowDepth="1.6" Direction="270" BlurRadius="4" Opacity="0.4" />
                                     </Canvas.Effect>
+                                    <!-- The gamer pointer's neon glow, under its edge; empty for the other shapes. -->
+                                    <Path x:Name="PointerGlowWide" StrokeLineJoin="Round" />
+                                    <Path x:Name="PointerGlow" StrokeLineJoin="Round" />
                                     <Path x:Name="PointerEdge" StrokeLineJoin="Round" />
                                     <Path x:Name="PointerFill" />
                                 </Canvas>
