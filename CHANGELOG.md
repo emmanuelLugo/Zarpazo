@@ -13,8 +13,11 @@ El flujo de publicación lee la sección de la versión que se etiqueta (`## [0.
 - Editor de video: teclas Q y W (y menú de la línea de tiempo) para quitar de la parte lo que está antes o después de la línea roja.
 - Editor de video: volumen de cada parte, del 25 al 300 %, con un limitador para que no sature. En la vista previa se oye hasta el 200 %.
 - Editor de video, panel Exportar: fundidos «Aparecer desde negro» y «Terminar en negro», de medio segundo, en la imagen y el sonido.
+- Ventana «Novedades» dentro de la app: qué trae cada versión pendiente antes de actualizar, y qué cambió después de hacerlo.
+- Configuración > Acerca de: «Historial de cambios», con lo que trajo cada versión.
 
 ### Cambiado
+- Las actualizaciones van de una en una y en orden: quien está varias versiones atrás instala la siguiente, y después la que sigue, hasta la última.
 - Editor de video: los videos con partes cortadas se arman directamente desde la grabación, en un solo paso. Se guardan más rápido y ya no se traban cuando hay muchas partes.
 
 ## [0.14.0] - 2026-11-26

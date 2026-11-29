@@ -3,10 +3,11 @@ using System.Text.Json;
 
 namespace Zarpazo.Update;
 
-/// <summary>Where releases come from, and a reader for what GitHub's "latest release" call returns.</summary>
+/// <summary>Where releases come from, and a reader for what GitHub's list of releases returns.</summary>
 internal static class ReleaseFeed
 {
-    public static string LatestUrl { get; } = TestOverrides.Get("FEED") ?? "https://api.github.com/repos/emmanuelLugo/Zarpazo/releases/latest";
+    // shortcut: only the 100 newest releases are read, someone further behind starts at the oldest of those; page through them if that happens.
+    public static string ListUrl { get; } = TestOverrides.Get("FEED") ?? "https://api.github.com/repos/emmanuelLugo/Zarpazo/releases?per_page=100";
 
     /// <summary>The installer is only ever downloaded from here: a link anywhere else in the answer is ignored.</summary>
     public static string DownloadPrefix { get; } = TestOverrides.Get("DOWNLOADS") ?? "https://github.com/emmanuelLugo/Zarpazo/releases/download/";
@@ -16,12 +17,18 @@ internal static class ReleaseFeed
     private const string PagePrefix = "https://github.com/emmanuelLugo/Zarpazo/";
     private const string DigestPrefix = "sha256:";
 
-    /// <summary>The release, or null when it is a draft or pre-release or its tag is not a version.</summary>
-    /// <exception cref="JsonException">The text is not JSON.</exception>
-    public static ReleaseInfo? Parse(string json)
+    /// <summary>The published releases in the answer; drafts, pre-releases and tags that are not versions are left out.</summary>
+    /// <exception cref="JsonException">The text is not a JSON list.</exception>
+    public static IReadOnlyList<ReleaseInfo> ParseList(string json)
     {
         using JsonDocument document = JsonDocument.Parse(json);
-        JsonElement root = document.RootElement;
+        return document.RootElement.ValueKind == JsonValueKind.Array
+            ? document.RootElement.EnumerateArray().Select(Read).OfType<ReleaseInfo>().ToList()
+            : throw new JsonException("Not a list of releases.");
+    }
+
+    private static ReleaseInfo? Read(JsonElement root)
+    {
         if (root.ValueKind != JsonValueKind.Object || Flag(root, "draft") || Flag(root, "prerelease"))
         {
             return null;
@@ -62,11 +69,10 @@ internal static class ReleaseFeed
             }
         }
 
-        return new ReleaseInfo(version, tag.Trim(), page, Text(root, "body") ?? "", setupUrl, setupSize, sha256);
+        string published = Text(root, "published_at") ?? "";
+        return new ReleaseInfo(version, tag.Trim(), page, Text(root, "body") ?? "", setupUrl, setupSize, sha256,
+            published.Length >= 10 ? published[..10] : ""); // "2026-11-26T18:00:00Z": the day is enough
     }
-
-    /// <summary>The page of a published version (what changed), from the tags the releases are made with: "v" and the version.</summary>
-    public static string PageFor(Version version) => $"{PagePrefix}releases/tag/v{version}";
 
     /// <summary>
     /// The release a remembered tag stands for, without asking GitHub: its installer link follows from the tag. Null when the

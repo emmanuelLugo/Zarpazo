@@ -2,7 +2,7 @@
 #   look for a version -> download it -> check its hash -> restart with no window -> the new version opens by itself.
 #
 # It builds two throw-away copies (9.0.0 and 9.0.1) with their own installers, id, folder and mutex, installs 9.0.0 in a temp
-# folder, serves a fake "latest release" from 127.0.0.1, and waits for 9.0.1 to appear. Two cases:
+# folder, serves a fake list of releases from 127.0.0.1, and waits for 9.0.1 to appear. Two cases:
 #   Online   the app finds 9.0.1 through the fake feed, downloads it and restarts as if "Reiniciar ahora" had been pressed.
 #   OnStart  9.0.1 was already downloaded and "Al cerrar" chosen: the next start installs it, with no network at all.
 # Everything is removed at the end, and it checks that your real uninstall entry and start-up entry were not changed.
@@ -69,7 +69,7 @@ function Build-Version([string]$Version) {
 
 function Start-FeedServer([string]$SetupPath, [string]$Version) {
     $name = "Zarpazo-Setup-$Version.exe"
-    $json = @{
+    $release = @{
         tag_name = "v$Version"; draft = $false; prerelease = $false
         html_url = "https://github.com/emmanuelLugo/Zarpazo/releases/tag/v$Version"; body = 'Prueba'
         assets = @(@{
@@ -77,7 +77,8 @@ function Start-FeedServer([string]$SetupPath, [string]$Version) {
             digest = 'sha256:' + (Get-FileHash $SetupPath -Algorithm SHA256).Hash.ToLower()
             browser_download_url = "http://127.0.0.1:$Port/download/v$Version/$name"
         })
-    } | ConvertTo-Json -Depth 5
+    }
+    $json = ConvertTo-Json -InputObject @($release) -Depth 5 # a list, as GitHub's /releases answers
 
     $listener = [System.Net.HttpListener]::new()
     $listener.Prefixes.Add("http://127.0.0.1:$Port/")
@@ -182,6 +183,7 @@ try {
     & robocopy (Join-Path $root 'Zarpazo') $src /E /XD bin obj /NFL /NDL /NJH /NJS /NP | Out-Null
     if ($LASTEXITCODE -ge 8) { throw "robocopy failed ($LASTEXITCODE)" }
 
+    Copy-Item (Join-Path $root 'CHANGELOG.md') $work # the project embeds ..\CHANGELOG.md
     Step 'Compilando 9.0.0 y 9.0.1 (con ganchos de prueba) y sus instaladores'
     $setup900 = Build-Version '9.0.0'
     $setup901 = Build-Version '9.0.1'

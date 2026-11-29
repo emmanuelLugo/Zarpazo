@@ -27,7 +27,8 @@ public partial class UpdateToast : Window
     /// <param name="restartNow">The person chose to restart and install right away.</param>
     /// <param name="onClose">The person chose to install when Zarpazo closes.</param>
     /// <param name="notes">The person asked to read what changed.</param>
-    public UpdateToast(string version, Action restartNow, Action onClose, Action notes)
+    /// <param name="moreAfter">How many versions are still to come after this one.</param>
+    public UpdateToast(string version, Action restartNow, Action onClose, Action notes, int moreAfter = 0)
     {
         InitializeComponent();
         _restartNow = restartNow;
@@ -35,7 +36,8 @@ public partial class UpdateToast : Window
         _notes = notes;
 
         Heading.Text = $"Zarpazo {version} está lista";
-        Detail.Text = "Ya se descargó y se comprobó. Al reiniciar se instala sola y Zarpazo vuelve a abrirse.";
+        Detail.Text = "Ya se descargó y se comprobó. Al reiniciar se instala sola y Zarpazo vuelve a abrirse."
+            + (moreAfter == 0 ? "" : moreAfter == 1 ? " Después queda 1 versión más." : $" Después quedan {moreAfter} versiones más.");
 
         SourceInitialized += (_, _) => WindowNative.ExcludeFromScreenCapture(new WindowInteropHelper(this).Handle);
         Loaded += (_, _) => PlaceAndShow();

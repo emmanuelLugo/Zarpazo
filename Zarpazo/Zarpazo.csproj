@@ -31,6 +31,11 @@
     <EmbeddedResource Include="Assets\Zarpazo.ico" LogicalName="Zarpazo.ico" />
   </ItemGroup>
 
+  <!-- Read by Update\Changelog.cs to show what each version brought. -->
+  <ItemGroup>
+    <EmbeddedResource Include="..\CHANGELOG.md" LogicalName="CHANGELOG.md" />
+  </ItemGroup>
+
   <!-- WinForms is only here for NotifyIcon and the screen metrics; its global usings would clash with WPF names. -->
   <ItemGroup>
     <Using Remove="System.Windows.Forms" />

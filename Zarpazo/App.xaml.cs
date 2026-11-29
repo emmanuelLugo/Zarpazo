@@ -57,6 +57,7 @@ public partial class App : Application
     private UpdateToast? _updateToast; // the card about a version that is ready
     private UpdateToast? _updatedToast; // the card that says Zarpazo was just updated
     private Version? _justUpdatedTo; // set on a start after an update, until the card has been shown
+    private Version? _updatedFrom; // the version that ran before it
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -546,6 +547,22 @@ public partial class App : Application
         ShowJustUpdatedIfIdle();
     }
 
+    private async void ShowPendingNotes()
+    {
+        try
+        {
+            await NotesWindow.OpenPendingAsync(_updates);
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            _tray?.ShowWarning("No se pudieron abrir las novedades.");
+        }
+    }
+
+    // What the update just installed brought, from the changelog inside the app: no network needed.
+    private static void ShowNewNotes(Version from, Version to) =>
+        NotesWindow.Open("Novedades", $"Pasaste de la versión {from} a la {to}.", Changelog.Between(Changelog.Read(), from, to));
+
     private void ShowUpdateToast(ReleaseInfo release)
     {
         if (_updateToast != null || _updatedToast != null)
@@ -554,7 +571,7 @@ public partial class App : Application
         }
 
         RememberNotified(release);
-        var toast = new UpdateToast(release.Version.ToString(), ApplyUpdateNow, InstallUpdateOnClose, () => OpenPage(release.PageUrl));
+        var toast = new UpdateToast(release.Version.ToString(), ApplyUpdateNow, InstallUpdateOnClose, ShowPendingNotes, _updates.MoreAfterNext);
         toast.Closed += (_, _) =>
         {
             _updateToast = null;
@@ -570,9 +587,11 @@ public partial class App : Application
     {
         Version current = AppVersion.Current;
         string last = _settings.Current.LastRunVersion;
-        if (AppVersion.IsUpdateFrom(last, current))
+        if (AppVersion.IsUpdateFrom(last, current) && AppVersion.TryParse(last, out Version previous))
         {
             _justUpdatedTo = current;
+            _updatedFrom = previous;
+            _settings.Current.LastUpdateCheck = DateTime.MinValue; // versions go one at a time: look for the next one without waiting a day
         }
 
         if (last != current.ToString())
@@ -604,7 +623,8 @@ public partial class App : Application
         }
 
         _justUpdatedTo = null;
-        var toast = UpdateToast.Updated(version.ToString(), () => OpenPage(ReleaseFeed.PageFor(version)));
+        Version from = _updatedFrom!;
+        var toast = UpdateToast.Updated(version.ToString(), () => ShowNewNotes(from, version));
         toast.Closed += (_, _) =>
         {
             _updatedToast = null;

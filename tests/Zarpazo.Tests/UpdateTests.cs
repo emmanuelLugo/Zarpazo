@@ -38,6 +38,13 @@ public sealed class UpdateTests : IDisposable
         }
         """;
 
+    private static string Feed(params string[] releases) => $"[{string.Join(",", releases)}]";
+
+    private static ReleaseInfo? One(string json) => ReleaseFeed.ParseList(Feed(json)).SingleOrDefault();
+
+    private static string Numbered(string number) => Json(tag: "v" + number, setupUrl: Setup.Replace("0.3.0", number),
+        assetName: $"Zarpazo-Setup-{number}.exe");
+
     private static ReleaseInfo Release(string? url = Setup, string? sha = null, long size = -1) =>
         new(new Version(0, 3, 0), "v0.3.0", "https://github.com/emmanuelLugo/Zarpazo/releases/tag/v0.3.0", "", url,
             size < 0 ? SetupBytes.Length : size, sha ?? SetupHash);
@@ -90,7 +97,7 @@ public sealed class UpdateTests : IDisposable
     [Fact]
     public void A_release_gives_its_version_notes_and_the_verified_installer()
     {
-        ReleaseInfo? release = ReleaseFeed.Parse(Json());
+        ReleaseInfo? release = One(Json());
 
         Assert.NotNull(release);
         Assert.Equal(new Version(0, 3, 0), release.Version);
@@ -105,20 +112,20 @@ public sealed class UpdateTests : IDisposable
     [Fact]
     public void Drafts_and_pre_releases_are_not_offered()
     {
-        Assert.Null(ReleaseFeed.Parse(Json(draft: true)));
-        Assert.Null(ReleaseFeed.Parse(Json(prerelease: true)));
+        Assert.Null(One(Json(draft: true)));
+        Assert.Null(One(Json(prerelease: true)));
     }
 
     [Fact]
     public void A_tag_that_is_not_a_version_is_not_offered()
     {
-        Assert.Null(ReleaseFeed.Parse(Json(tag: "nightly")));
+        Assert.Null(One(Json(tag: "nightly")));
     }
 
     [Fact]
     public void An_installer_link_pointing_anywhere_else_is_ignored()
     {
-        ReleaseInfo? release = ReleaseFeed.Parse(Json(setupUrl: "https://evil.example/Zarpazo-Setup-0.3.0.exe"));
+        ReleaseInfo? release = One(Json(setupUrl: "https://evil.example/Zarpazo-Setup-0.3.0.exe"));
 
         Assert.NotNull(release);
         Assert.Null(release.SetupUrl);
@@ -131,7 +138,7 @@ public sealed class UpdateTests : IDisposable
     [InlineData("sha256:zzzz1234zzzz1234zzzz1234zzzz1234zzzz1234zzzz1234zzzz1234zzzz1234")]
     public void An_installer_without_a_usable_hash_cannot_be_installed_in_place(string digest)
     {
-        ReleaseInfo? release = ReleaseFeed.Parse(Json(digest: digest));
+        ReleaseInfo? release = One(Json(digest: digest));
 
         Assert.NotNull(release);
         Assert.False(release.CanInstallInPlace);
@@ -140,7 +147,7 @@ public sealed class UpdateTests : IDisposable
     [Fact]
     public void Only_the_installer_of_that_very_version_counts()
     {
-        ReleaseInfo? release = ReleaseFeed.Parse(Json(assetName: "Zarpazo-Setup-0.1.0.exe"));
+        ReleaseInfo? release = One(Json(assetName: "Zarpazo-Setup-0.1.0.exe"));
 
         Assert.NotNull(release);
         Assert.Null(release.SetupUrl);
@@ -149,16 +156,59 @@ public sealed class UpdateTests : IDisposable
     // ---- looking for updates ----
 
     [Fact]
+    public async Task Versions_are_offered_one_at_a_time_in_order()
+    {
+        // As GitHub lists them, newest first.
+        string feed = Feed(Numbered("0.5.0"), Numbered("0.4.0"), Numbered("0.3.0"), Numbered("0.2.0"));
+        var checker = new UpdateChecker(new HttpClient(new FakeHandler(_ => Ok(feed))), new Version(0, 2, 0));
+
+        UpdateCheck result = await checker.CheckAsync();
+
+        Assert.Equal(new Version(0, 3, 0), result.Newer?.Version);
+        Assert.Equal([new Version(0, 3, 0), new Version(0, 4, 0), new Version(0, 5, 0)], result.Pending.Select(release => release.Version));
+    }
+
+    [Fact]
+    public async Task A_version_with_no_installer_is_passed_over()
+    {
+        string feed = Feed(Numbered("0.4.0"), Json(setupUrl: null));
+        var checker = new UpdateChecker(new HttpClient(new FakeHandler(_ => Ok(feed))), new Version(0, 2, 0));
+
+        Assert.Equal(new Version(0, 4, 0), (await checker.CheckAsync()).Newer?.Version);
+    }
+
+    [Fact]
+    public async Task A_ready_version_stays_next_when_a_later_one_comes_out()
+    {
+        var store = new SettingsStore(Path.Combine(_folder, "settings.json"));
+        bool later = false;
+        var handler = new FakeHandler(request => IsSetupRequest(request) ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(SetupBytes) }
+            : Ok(later ? Feed(Numbered("0.4.0"), Json()) : Feed(Json())));
+        UpdateService service = Service(store, handler);
+        await service.CheckAsync();
+        await service.Staged;
+        service.InstallOnClose = true;
+
+        later = true;
+        await service.CheckAsync();
+        await service.Staged;
+
+        Assert.Equal(new Version(0, 3, 0), service.Ready?.Version);
+        Assert.True(service.InstallOnClose);
+        Assert.Equal(1, service.MoreAfterNext);
+    }
+
+    [Fact]
     public async Task A_newer_release_is_reported_and_the_request_is_polite()
     {
-        var handler = new FakeHandler(_ => Ok(Json()));
+        var handler = new FakeHandler(_ => Ok(Feed(Json())));
         var checker = new UpdateChecker(new HttpClient(handler), new Version(0, 2, 1));
 
         UpdateCheck result = await checker.CheckAsync();
 
         Assert.Equal(new Version(0, 3, 0), result.Newer?.Version);
         HttpRequestMessage request = Assert.Single(handler.Requests);
-        Assert.Equal(ReleaseFeed.LatestUrl, request.RequestUri!.ToString());
+        Assert.Equal(ReleaseFeed.ListUrl, request.RequestUri!.ToString());
         Assert.Contains("Zarpazo-Updater/0.2.1", request.Headers.UserAgent.ToString());
         Assert.Null(request.Headers.Authorization);
     }
@@ -166,10 +216,10 @@ public sealed class UpdateTests : IDisposable
     [Fact]
     public async Task The_same_or_an_older_release_is_not_an_update()
     {
-        var checker = new UpdateChecker(new HttpClient(new FakeHandler(_ => Ok(Json()))), new Version(0, 3, 0));
+        var checker = new UpdateChecker(new HttpClient(new FakeHandler(_ => Ok(Feed(Json())))), new Version(0, 3, 0));
         Assert.Null((await checker.CheckAsync()).Newer);
 
-        var newer = new UpdateChecker(new HttpClient(new FakeHandler(_ => Ok(Json()))), new Version(0, 4, 0));
+        var newer = new UpdateChecker(new HttpClient(new FakeHandler(_ => Ok(Feed(Json())))), new Version(0, 4, 0));
         UpdateCheck result = await newer.CheckAsync();
         Assert.Null(result.Newer);
         Assert.False(result.IsFailure);
@@ -234,7 +284,7 @@ public sealed class UpdateTests : IDisposable
     {
         var store = new SettingsStore(Path.Combine(_folder, "settings.json"));
         var fail = true;
-        var handler = new FakeHandler(_ => fail ? new HttpResponseMessage(HttpStatusCode.BadGateway) : Ok(Json()));
+        var handler = new FakeHandler(_ => fail ? new HttpResponseMessage(HttpStatusCode.BadGateway) : Ok(Feed(Json())));
         var http = new HttpClient(handler);
         var service = new UpdateService(store, new UpdateChecker(http, new Version(0, 2, 1)), new UpdateDownloader(http, _folder), (_, _) => null);
         int changes = 0;
@@ -333,8 +383,8 @@ public sealed class UpdateTests : IDisposable
     public async Task Installing_downloads_checks_and_then_hands_the_file_to_the_installer()
     {
         var store = new SettingsStore(Path.Combine(_folder, "settings.json"));
-        var http = new HttpClient(new FakeHandler(request => request.RequestUri!.AbsoluteUri == ReleaseFeed.LatestUrl
-            ? Ok(Json())
+        var http = new HttpClient(new FakeHandler(request => request.RequestUri!.AbsoluteUri == ReleaseFeed.ListUrl
+            ? Ok(Feed(Json()))
             : new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(SetupBytes) }));
         string? launched = null;
         var service = new UpdateService(store, new UpdateChecker(http, new Version(0, 2, 1)), new UpdateDownloader(http, Path.Combine(_folder, "dl")),
@@ -350,8 +400,8 @@ public sealed class UpdateTests : IDisposable
     public async Task If_the_installer_cannot_start_the_reason_reaches_the_person()
     {
         var store = new SettingsStore(Path.Combine(_folder, "settings.json"));
-        var http = new HttpClient(new FakeHandler(request => request.RequestUri!.AbsoluteUri == ReleaseFeed.LatestUrl
-            ? Ok(Json())
+        var http = new HttpClient(new FakeHandler(request => request.RequestUri!.AbsoluteUri == ReleaseFeed.ListUrl
+            ? Ok(Feed(Json()))
             : new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(SetupBytes) }));
         var service = new UpdateService(store, new UpdateChecker(http, new Version(0, 2, 1)), new UpdateDownloader(http, Path.Combine(_folder, "dl")),
             (_, _) => "Hay una grabación en curso.");
@@ -366,7 +416,7 @@ public sealed class UpdateTests : IDisposable
     public async Task Installing_with_nothing_waiting_is_refused()
     {
         var store = new SettingsStore(Path.Combine(_folder, "settings.json"));
-        var http = new HttpClient(new FakeHandler(_ => Ok(Json())));
+        var http = new HttpClient(new FakeHandler(_ => Ok(Feed(Json()))));
         var service = new UpdateService(store, new UpdateChecker(http, new Version(0, 9, 0)), new UpdateDownloader(http, _folder), (_, _) => null);
 
         await Assert.ThrowsAsync<UpdateException>(() => service.InstallAsync());
@@ -374,8 +424,8 @@ public sealed class UpdateTests : IDisposable
 
     // ---- downloading in the background ----
 
-    private HttpResponseMessage Github(HttpRequestMessage request) => request.RequestUri!.AbsoluteUri == ReleaseFeed.LatestUrl
-        ? Ok(Json())
+    private HttpResponseMessage Github(HttpRequestMessage request) => request.RequestUri!.AbsoluteUri == ReleaseFeed.ListUrl
+        ? Ok(Feed(Json()))
         : new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(SetupBytes) };
 
     private UpdateService Service(SettingsStore store, FakeHandler handler, bool installed = true, Func<string, bool, string?>? launch = null, string? downloads = null,
@@ -386,7 +436,7 @@ public sealed class UpdateTests : IDisposable
             new UpdateDownloader(http, downloads ?? Path.Combine(_folder, "dl")), launch ?? ((_, _) => null), () => installed, busy);
     }
 
-    private static bool IsSetupRequest(HttpRequestMessage request) => request.RequestUri!.AbsoluteUri != ReleaseFeed.LatestUrl;
+    private static bool IsSetupRequest(HttpRequestMessage request) => request.RequestUri!.AbsoluteUri != ReleaseFeed.ListUrl;
 
     [Fact]
     public async Task A_new_version_is_downloaded_in_the_background_and_becomes_ready()
@@ -443,7 +493,7 @@ public sealed class UpdateTests : IDisposable
     public async Task A_failed_background_download_leaves_the_update_available_for_the_next_look()
     {
         var store = new SettingsStore(Path.Combine(_folder, "settings.json"));
-        var handler = new FakeHandler(request => IsSetupRequest(request) ? new HttpResponseMessage(HttpStatusCode.BadGateway) : Ok(Json()));
+        var handler = new FakeHandler(request => IsSetupRequest(request) ? new HttpResponseMessage(HttpStatusCode.BadGateway) : Ok(Feed(Json())));
         UpdateService service = Service(store, handler);
 
         await service.CheckAsync();
@@ -594,7 +644,7 @@ public sealed class UpdateTests : IDisposable
         var store = new SettingsStore(Path.Combine(_folder, "settings.json"));
         bool newer = false;
         var handler = new FakeHandler(request => IsSetupRequest(request) ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(SetupBytes) }
-            : Ok(newer ? Json(tag: "v0.4.0", setupUrl: Setup.Replace("0.3.0", "0.4.0"), assetName: "Zarpazo-Setup-0.4.0.exe") : Json()));
+            : Ok(Feed(newer ? Json(tag: "v0.4.0", setupUrl: Setup.Replace("0.3.0", "0.4.0"), assetName: "Zarpazo-Setup-0.4.0.exe") : Json())));
         UpdateService service = Service(store, handler);
         await service.CheckAsync();
         await service.Staged;
@@ -727,7 +777,7 @@ public sealed class UpdateTests : IDisposable
         var store = new SettingsStore(Path.Combine(_folder, "settings.json"));
         bool newer = false;
         var handler = new FakeHandler(request => IsSetupRequest(request) ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(SetupBytes) }
-            : Ok(newer ? Json(tag: "v0.4.0", setupUrl: Setup.Replace("0.3.0", "0.4.0"), assetName: "Zarpazo-Setup-0.4.0.exe") : Json()));
+            : Ok(Feed(newer ? Json(tag: "v0.4.0", setupUrl: Setup.Replace("0.3.0", "0.4.0"), assetName: "Zarpazo-Setup-0.4.0.exe") : Json())));
         UpdateService service = Service(store, handler, busy: () => true);
         await service.CheckAsync();
         await service.Staged;
@@ -805,12 +855,6 @@ public sealed class UpdateTests : IDisposable
     }
 
     [Fact]
-    public void The_notes_of_a_version_are_at_its_release_page()
-    {
-        Assert.Equal("https://github.com/emmanuelLugo/Zarpazo/releases/tag/v0.5.1", ReleaseFeed.PageFor(new Version(0, 5, 1)));
-    }
-
-    [Fact]
     public void The_version_that_ran_last_is_remembered_and_empty_by_default()
     {
         string path = Path.Combine(_folder, "settings.json");
@@ -846,7 +890,7 @@ public sealed class UpdateTests : IDisposable
                 Environment.SetEnvironmentVariable("ZARPAZO_TEST_" + name, null);
             }
         }
-        Assert.StartsWith("https://api.github.com/repos/emmanuelLugo/Zarpazo/", ReleaseFeed.LatestUrl);
+        Assert.StartsWith("https://api.github.com/repos/emmanuelLugo/Zarpazo/", ReleaseFeed.ListUrl);
         Assert.StartsWith("https://github.com/emmanuelLugo/Zarpazo/releases/download/", ReleaseFeed.DownloadPrefix);
     }
 

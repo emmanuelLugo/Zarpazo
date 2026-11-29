@@ -43,8 +43,17 @@ internal sealed class UpdateService
     /// <summary>The person asked to restart while busy: it happens by itself as soon as nothing is in use.</summary>
     public bool RestartQueued { get; private set; }
 
-    /// <summary>The newer version found by the last check, or null.</summary>
+    /// <summary>The version to install next, found by the last check, or null.</summary>
     public ReleaseInfo? Available { get; private set; }
+
+    /// <summary>
+    /// Every version newer than this one, oldest first, as the last check found them. Empty until GitHub is asked, even when an
+    /// update downloaded earlier is ready.
+    /// </summary>
+    public IReadOnlyList<ReleaseInfo> Pending { get; private set; } = [];
+
+    /// <summary>How many versions are still to come after <see cref="Available"/>.</summary>
+    public int MoreAfterNext => Pending.Count(release => release.Version > Available?.Version);
 
     /// <summary>The version in <see cref="Available"/> once it is downloaded and checked, ready to install with one click; else null.</summary>
     public ReleaseInfo? Ready { get; private set; }
@@ -143,6 +152,7 @@ internal sealed class UpdateService
             }
 
             Available = result.Newer;
+            Pending = result.Pending;
             Changed?.Invoke();
             if (Available != null && Ready == null)
             {

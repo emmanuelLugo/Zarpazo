@@ -4,7 +4,10 @@ using System.Text.Json;
 
 namespace Zarpazo.Update;
 
-/// <summary>Asks GitHub which version is the latest. It sends nothing but the request itself.</summary>
+/// <summary>
+/// Asks GitHub which versions are newer than this one. Zarpazo goes through them one at a time, in order. It sends nothing but
+/// the request itself.
+/// </summary>
 internal sealed class UpdateChecker(HttpClient http, Version current)
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(15);
@@ -16,7 +19,7 @@ internal sealed class UpdateChecker(HttpClient http, Version current)
         timeout.CancelAfter(Timeout);
         try
         {
-            using var request = new HttpRequestMessage(HttpMethod.Get, ReleaseFeed.LatestUrl);
+            using var request = new HttpRequestMessage(HttpMethod.Get, ReleaseFeed.ListUrl);
             request.Headers.UserAgent.ParseAdd($"Zarpazo-Updater/{current}"); // GitHub refuses requests without one
             request.Headers.Accept.ParseAdd("application/vnd.github+json");
 
@@ -30,8 +33,13 @@ internal sealed class UpdateChecker(HttpClient http, Version current)
                 return UpdateCheck.Failed($"GitHub no respondió bien (código {(int)response.StatusCode}). Inténtalo más tarde.");
             }
 
-            ReleaseInfo? latest = ReleaseFeed.Parse(await response.Content.ReadAsStringAsync(timeout.Token));
-            return latest != null && latest.Version > current ? UpdateCheck.Found(latest) : UpdateCheck.UpToDate;
+            ReleaseInfo[] newer = ReleaseFeed.ParseList(await response.Content.ReadAsStringAsync(timeout.Token))
+                .Where(release => release.Version > current)
+                .OrderBy(release => release.Version)
+                .ToArray();
+            // A release without an installer that can be trusted is passed over; only if none has one is the next offered by hand.
+            ReleaseInfo? next = newer.FirstOrDefault(release => release.CanInstallInPlace) ?? newer.FirstOrDefault();
+            return next != null ? UpdateCheck.Found(next, newer) : UpdateCheck.UpToDate;
         }
         catch (OperationCanceledException) when (!cancel.IsCancellationRequested)
         {

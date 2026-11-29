@@ -171,7 +171,9 @@ public partial class SettingsWindow : Window
                 _restartQueuedShown = _updates.RestartQueued;
                 InstallUpdateButton.IsEnabled = InstallLaterButton.IsEnabled = CheckUpdateButton.IsEnabled = !_restartQueuedShown;
             }
+            int more = _updates.MoreAfterNext;
             UpdateStatus.Text = $"Hay una versión nueva: {release.Version} (tienes la {AppVersion.Current})."
+                + (more == 0 ? "" : more == 1 ? " Después queda 1 más." : $" Después quedan {more} más.")
                 + (!inPlace ? InstalledCopy.ExistsOnThisPc()
                         ? " Esta copia no es la instalada, así que no se actualiza sola. La instalada sí: ábrela desde el menú Inicio o la bandeja y actualiza desde aquí."
                         : " Esta copia no se instaló con el instalador, así que se descarga desde la página."
@@ -262,6 +264,18 @@ public partial class SettingsWindow : Window
             _updates.InstallOnClose = true; // raises Changed, which redraws this section
         }
     }
+
+    private async void OnShowNotes(object sender, RoutedEventArgs e)
+    {
+        if (_updates != null)
+        {
+            await NotesWindow.OpenPendingAsync(_updates);
+        }
+    }
+
+    private void OnShowHistory(object sender, RoutedEventArgs e) =>
+        NotesWindow.Open("Historial de cambios", $"Tienes la versión {AppVersion.Current}.",
+            Changelog.Between(Changelog.Read(), new Version(0, 0), AppVersion.Current));
 
     private void OnOpenReleasePage(object sender, RoutedEventArgs e)
     {
