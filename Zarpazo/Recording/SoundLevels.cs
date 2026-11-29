@@ -13,7 +13,7 @@ internal sealed class SoundLevels
     private const float AboveBackground = 2.5f; // sound is 8 dB over the background noise...
     private const float FarUnderLoud = 0.032f; // ...or no more than 30 dB under the loud parts,
     private const float NearLoud = 0.25f; // and never counted as a pause from 12 dB under them
-    private const double MinPause = 0.8; // shorter ones are the breathing between words
+    public const double UsualPause = 0.8; // shorter ones are mostly the breathing between words
     private const double KeptAfter = 0.25; // seconds left in after the sound stops, so the ends of words are not clipped
     private const double KeptBefore = 0.2; // and before it comes back
     private const int ClickBlocks = 4; // a sound shorter than this (80 ms: a key, a mouse click) does not break a pause
@@ -81,10 +81,10 @@ internal sealed class SoundLevels
     }
 
     /// <summary>
-    /// The pauses worth cutting, in order, in seconds: stretches of at least <see cref="MinPause"/> with nothing but background
+    /// The pauses worth cutting, in order, in seconds: stretches of at least <paramref name="from"/> with nothing but background
     /// noise, less a margin by the sound around them. None for a recording with no sound loud enough to tell apart.
     /// </summary>
-    public IReadOnlyList<(double Start, double End)> Silences()
+    public IReadOnlyList<(double Start, double End)> Silences(double from = UsualPause)
     {
         var pauses = new List<(double Start, double End)>();
         if (Loud < NothingToHear)
@@ -109,7 +109,7 @@ internal sealed class SoundLevels
             }
 
             // A sound (or the end of the recording) closes the quiet stretch that ran up to here.
-            if ((i - quietFrom) * BlockSeconds >= MinPause - 1e-9)
+            if ((i - quietFrom) * BlockSeconds >= from - 1e-9)
             {
                 double start = quietFrom == 0 ? 0 : quietFrom * BlockSeconds + KeptAfter;
                 double stop = i * BlockSeconds - (atEnd ? 0 : KeptBefore);

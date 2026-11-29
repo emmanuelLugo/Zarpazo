@@ -252,7 +252,7 @@ public sealed class VideoEditWindowTests : IClassFixture<SampleVideos>, IDisposa
     }
 
     [Fact]
-    public void Removing_silences_needs_sound_and_says_when_there_are_none()
+    public void Silences_are_marked_before_they_are_cut()
     {
         Sta.Run(() =>
         {
@@ -261,15 +261,35 @@ public sealed class VideoEditWindowTests : IClassFixture<SampleVideos>, IDisposa
             try
             {
                 Assert.True(Pump(() => window.PausesButton.IsEnabled), "the sound should be read");
-                Pump(() => window.View.ThumbnailCount > 3, 5000);
-                Shot(window, Environment.GetEnvironmentVariable("ZARPAZO_SCREENSHOTS"), "editor-sound.png");
                 ClickLater(window.PausesButton);
+                Assert.True(Pump(() => window.PausesPanel.Visibility == Visibility.Visible));
+                Assert.Equal("No hay silencios que quitar con estas opciones.", window.PausesSummary.Text); // a steady tone
+                Assert.False(window.PausesApplyButton.IsEnabled);
 
-                Assert.True(Pump(() => window.DeliveryText.Text == "No hay silencios que quitar."), "a steady tone has no pauses");
-                Assert.False(window.Timeline!.CanUndo);
+                // 1 s of voice, 1.2 s of nothing, 0.8 s of voice. The panel follows the choice made.
+                window.ShowSound(new SoundLevels([.. Enumerable.Range(0, 150).Select(block => block is >= 50 and < 110 ? 0f : 0.2f)]));
+                window.PausesLongTile.IsChecked = true;
+                window.PausesLongTile.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+                Assert.True(Pump(() => window.View.MarkedStretches is { Count: 0 }), "1.2 s is not a long pause");
+
+                window.PausesUsualTile.IsChecked = true;
+                window.PausesUsualTile.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+                Assert.True(Pump(() => window.View.MarkedStretches is { Count: 1 }));
+                Assert.StartsWith("1 pausa en rojo", window.PausesSummary.Text);
+                Assert.Single(window.Timeline!.Segments); // marked, not yet cut
+                Shot(window, Environment.GetEnvironmentVariable("ZARPAZO_SCREENSHOTS"), "editor-silences.png");
+
+                ClickLater(window.PausesApplyButton);
+                Assert.True(Pump(() => window.Timeline.Segments.Count == 2));
+                Assert.Equal(Visibility.Collapsed, window.PausesPanel.Visibility);
+                Assert.Null(window.View.MarkedStretches);
             }
             finally
             {
+                while (window.Timeline?.CanUndo == true)
+                {
+                    window.Timeline.Undo();
+                }
                 window.Close();
             }
         });

@@ -230,12 +230,26 @@ internal sealed class EditTimeline
         IsValid(index) && Replace(index, _segments[index] with { Speed = Math.Clamp(speed, VideoSegment.Speeds[0], VideoSegment.Speeds[^1]) });
 
     /// <summary>
-    /// Takes stretches of the original (the pauses) out of every piece with sound, cutting the pieces around them, as one
-    /// change. A muted piece is left as it is: its silence was chosen. What would be left shorter than <see cref="MinSeconds"/>
-    /// goes with the pause. Returns false when nothing changed, or nothing would be left.
+    /// Takes stretches of the original (the pauses) out of every piece with sound, as one change (see <see cref="Without"/>).
+    /// Returns false when nothing changed, or nothing would be left.
+    /// </summary>
+    public bool CutOut(IReadOnlyList<(double Start, double End)> stretches)
+    {
+        List<VideoSegment> list = Without(stretches);
+        if (list.Count == 0 || list.SequenceEqual(_segments))
+        {
+            return false;
+        }
+        Apply(list);
+        return true;
+    }
+
+    /// <summary>
+    /// The pieces as they would be with stretches of the original taken out, cutting around them. A muted piece is left as it
+    /// is: its silence was chosen. What would be left shorter than <see cref="MinSeconds"/> goes with the stretch.
     /// </summary>
     /// <param name="stretches">In order and not overlapping, in seconds of the original.</param>
-    public bool CutOut(IReadOnlyList<(double Start, double End)> stretches)
+    public List<VideoSegment> Without(IReadOnlyList<(double Start, double End)> stretches)
     {
         var list = new List<VideoSegment>();
         foreach (VideoSegment segment in _segments)
@@ -257,13 +271,7 @@ internal sealed class EditTimeline
                 from = end;
             }
         }
-
-        if (list.Count == 0 || list.SequenceEqual(_segments))
-        {
-            return false;
-        }
-        Apply(list);
-        return true;
+        return list;
     }
 
     /// <summary>Goes back to the whole recording, as one change that can be undone.</summary>

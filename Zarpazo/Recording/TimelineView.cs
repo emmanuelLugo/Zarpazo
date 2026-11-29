@@ -32,6 +32,7 @@ internal sealed class TimelineView : FrameworkElement
     private static readonly Brush LabelText = Frozen(Color.FromRgb(0xE8, 0xEA, 0xED));
     private static readonly Brush LabelDots = Frozen(Color.FromRgb(0x9B, 0xA1, 0xAA));
     private static readonly Brush WaveBack = Frozen(Color.FromArgb(0xA6, 0x0F, 0x10, 0x12));
+    private static readonly Brush Mark = Frozen(Color.FromArgb(0x80, 0xE5, 0x48, 0x4D));
 
     private EditTimeline? _timeline;
     private IReadOnlyList<VideoSegment>? _drawnSegments; // the pieces last drawn, to skip changes that leave them alone
@@ -40,6 +41,7 @@ internal sealed class TimelineView : FrameworkElement
     private int _selected;
     private BitmapSource?[] _thumbnails = Array.Empty<BitmapSource?>();
     private SoundLevels? _sound;
+    private IReadOnlyList<(double Start, double End)>? _marked;
     // The playhead redraws everything many times a second: each piece's waveform is worked out once per scale.
     private readonly Dictionary<VideoSegment, Geometry> _waves = new();
 
@@ -158,6 +160,17 @@ internal sealed class TimelineView : FrameworkElement
         _sound = sound;
         _waves.Clear();
         InvalidateVisual();
+    }
+
+    /// <summary>Stretches of the recording to point out on the pieces with sound (what is about to be cut); null for none.</summary>
+    public IReadOnlyList<(double Start, double End)>? MarkedStretches
+    {
+        get => _marked;
+        set
+        {
+            _marked = value;
+            InvalidateVisual();
+        }
     }
 
     public double TimeAt(double x) => TimelineLayout.TimeAt(x, _pixelsPerSecond);
@@ -498,6 +511,18 @@ internal sealed class TimelineView : FrameworkElement
         if (segment.Muted)
         {
             dc.DrawRectangle(palette.Dim, null, rect);
+        }
+        if (_marked != null && !segment.Muted)
+        {
+            foreach ((double start, double end) in _marked)
+            {
+                double from = Math.Max(start, segment.Start), to = Math.Min(end, segment.End);
+                if (to > from)
+                {
+                    dc.DrawRectangle(Mark, null,
+                        new Rect(left + offsetX + segment.ToPlay(from) * _pixelsPerSecond, rect.Top, (to - from) / segment.Rate * _pixelsPerSecond, rect.Height));
+                }
+            }
         }
         if (rect.Width > 56)
         {

@@ -1300,6 +1300,33 @@
                     </Viewbox>
                 </Border>
 
+                <!-- Removing silences: over a corner of the video, so the timeline stays free to see (and scrub) what is marked. -->
+                <Border x:Name="PausesPanel" Visibility="Collapsed" Width="300" HorizontalAlignment="Left" VerticalAlignment="Bottom" CornerRadius="12"
+                        Padding="14,14,14,8" Background="{DynamicResource InputBackground}" BorderBrush="{DynamicResource Border}" BorderThickness="1">
+                    <StackPanel>
+                        <TextBlock Text="Quitar silencios" FontSize="15" FontWeight="SemiBold" />
+                        <TextBlock Text="Pausas desde" Style="{StaticResource GroupName}" Margin="0,12,0,8" />
+                        <Border Style="{StaticResource Segments}" Margin="0,0,0,6">
+                            <UniformGrid Columns="3">
+                                <RadioButton x:Name="PausesShortTile" Style="{StaticResource SegTile}" GroupName="pauses" Content="0,6 s" Click="OnPausesChoice"
+                                             ToolTip="Corta también las pausas cortas: un ritmo más rápido" />
+                                <RadioButton x:Name="PausesUsualTile" Style="{StaticResource SegTile}" GroupName="pauses" Content="0,8 s" IsChecked="True" Click="OnPausesChoice"
+                                             ToolTip="Deja las pausas para respirar" />
+                                <RadioButton x:Name="PausesLongTile" Style="{StaticResource SegTile}" GroupName="pauses" Content="1,5 s" Click="OnPausesChoice"
+                                             ToolTip="Corta solo las pausas largas" />
+                            </UniformGrid>
+                        </Border>
+                        <CheckBox x:Name="PausesKeepClicksBox" Content="Conservar donde hago clic" IsChecked="True" Style="{StaticResource QuietRow}"
+                                  ToolTipService.ShowOnDisabled="True" Click="OnPausesChoice" />
+                        <TextBlock x:Name="PausesSummary" Foreground="{DynamicResource TextSecondary}" FontSize="11.5" TextWrapping="Wrap" Margin="0,2,0,10" />
+                        <UniformGrid Columns="2" Margin="0,0,-6,0">
+                            <Button Content="Cerrar" Style="{StaticResource QuietButton}" Margin="0,0,6,6" Click="OnClosePauses" />
+                            <Button x:Name="PausesApplyButton" Content="Quitar" Style="{StaticResource QuietButton}" Margin="0,0,6,6" FontWeight="SemiBold"
+                                    Click="OnApplyPauses" ToolTip="Corta lo marcado en rojo (Ctrl+Z lo deshace)" />
+                        </UniformGrid>
+                    </StackPanel>
+                </Border>
+
                 <!-- The controls under the video: tools for the chosen piece on the left, playing in the middle, the time and the timeline's zoom on the right. -->
                 <Grid Grid.Row="1" Height="56">
                     <Grid.ColumnDefinitions>
@@ -1336,7 +1363,7 @@
                         <Border Width="1" Height="18" Margin="3,0" Background="{DynamicResource Border}" />
                         <Button x:Name="PausesButton" Style="{StaticResource IconButton}" Click="OnRemovePauses" IsEnabled="False"
                                 ToolTipService.ShowOnDisabled="True" AutomationProperties.Name="Quitar silencios"
-                                ToolTip="Quitar silencios: corta las pausas sin sonido de todo el video (Ctrl+Z lo deshace)">
+                                ToolTip="Quitar silencios: marca las pausas sin sonido de todo el video para cortarlas">
                             <Path Style="{StaticResource Glyph}" Data="{StaticResource PausesGlyph}" />
                         </Button>
                     </StackPanel>

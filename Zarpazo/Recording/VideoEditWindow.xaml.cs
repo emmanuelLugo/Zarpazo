@@ -294,15 +294,21 @@ public partial class VideoEditWindow : Window
             SoundLevels? sound = await Task.Run(() => SoundLevels.Read(_source, stop), stop);
             if (!_closed)
             {
-                _sound = sound;
-                View.SetSound(sound);
-                RefreshState();
+                ShowSound(sound);
             }
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             // Closed meanwhile, or a sound Windows cannot decode: the editor does without the waveform.
         }
+    }
+
+    /// <summary>Gives the editor the sound's levels: the waveform, and what the silences are found in.</summary>
+    internal void ShowSound(SoundLevels? sound)
+    {
+        _sound = sound;
+        View.SetSound(sound);
+        RefreshState();
     }
 
     private async Task LoadThumbnailsAsync(MediaClip clip)
@@ -350,6 +356,7 @@ public partial class VideoEditWindow : Window
         _seenSegments = _timeline.Segments;
         _seenZooms = _timeline.Zooms;
         _seenOverlays = _timeline.Overlays;
+        ShowPauses(); // an undo or a cut changes what is left to take out
         if (_timeline.Look != Look)
         {
             TakeLook(_timeline.Look, _lookFromControls);
@@ -734,21 +741,78 @@ public partial class VideoEditWindow : Window
 
     private void OnRemovePauses(object sender, RoutedEventArgs e)
     {
+        if (PausesPanel.Visibility == Visibility.Visible)
+        {
+            ClosePauses();
+            return;
+        }
         if (!CanEdit || _sound == null)
         {
             return;
         }
 
-        double before = _timeline!.Duration;
-        if (!_timeline.CutOut(_sound.Silences()))
+        bool clicks = _track is { Clicks.Count: > 0 };
+        PausesKeepClicksBox.IsEnabled = clicks;
+        PausesKeepClicksBox.ToolTip = clicks
+            ? "No corta las pausas mientras haces clic: ahí se está mostrando algo"
+            : "Este video no guardó dónde se hizo clic";
+        PausesPanel.Visibility = Visibility.Visible;
+        ShowPauses();
+    }
+
+    private void OnPausesChoice(object sender, RoutedEventArgs e) => ShowPauses();
+
+    private void OnClosePauses(object sender, RoutedEventArgs e) => ClosePauses();
+
+    private void ClosePauses()
+    {
+        PausesPanel.Visibility = Visibility.Collapsed;
+        View.MarkedStretches = null;
+    }
+
+    // What the panel's choices would cut.
+    private IReadOnlyList<(double Start, double End)> ChosenPauses()
+    {
+        double from = PausesShortTile.IsChecked == true ? 0.6 : PausesLongTile.IsChecked == true ? 1.5 : SoundLevels.UsualPause;
+        IReadOnlyList<(double Start, double End)> pauses = _sound!.Silences(from);
+        return PausesKeepClicksBox.IsChecked == true && _track != null ? ClickGuard.Spare(pauses, _track.Clicks) : pauses;
+    }
+
+    // Marks them on the timeline and says how much shorter the video would be.
+    private void ShowPauses()
+    {
+        if (PausesPanel.Visibility != Visibility.Visible || _timeline == null || _sound == null)
         {
-            DeliveryText.Text = "No hay silencios que quitar.";
             return;
         }
 
-        Select(0);
-        SetPlayhead(0);
-        DeliveryText.Text = $"Silencios quitados: {TimeText.Format(before - _timeline.Duration)} menos · Ctrl+Z lo deshace";
+        IReadOnlyList<(double Start, double End)> pauses = ChosenPauses();
+        View.MarkedStretches = pauses;
+        List<VideoSegment> kept = _timeline.Without(pauses);
+        bool any = kept.Count > 0 && !kept.SequenceEqual(_timeline.Segments);
+        int count = pauses.Count(pause => _timeline.Segments.Any(piece => !piece.Muted && pause.End > piece.Start && pause.Start < piece.End));
+        PausesSummary.Text = any
+            ? $"{(count == 1 ? "1 pausa" : $"{count} pausas")} en rojo · el video queda {TimeText.Format(_timeline.Duration - kept.Sum(piece => piece.PlayLength))} más corto"
+            : "No hay silencios que quitar con estas opciones.";
+        PausesApplyButton.IsEnabled = any;
+    }
+
+    private void OnApplyPauses(object sender, RoutedEventArgs e)
+    {
+        if (!CanEdit || _sound == null)
+        {
+            return;
+        }
+
+        IReadOnlyList<(double Start, double End)> pauses = ChosenPauses();
+        double before = _timeline!.Duration;
+        ClosePauses();
+        if (_timeline.CutOut(pauses))
+        {
+            Select(0);
+            SetPlayhead(0);
+            DeliveryText.Text = $"Silencios quitados: {TimeText.Format(before - _timeline.Duration)} menos · Ctrl+Z lo deshace";
+        }
     }
 
     private void OnCutBefore(object sender, RoutedEventArgs e) => CutToPlayhead(before: true);
@@ -892,6 +956,13 @@ public partial class VideoEditWindow : Window
 
     private void OnKeyDown(object sender, KeyEventArgs e)
     {
+        if (e.Key == Key.Escape && PausesPanel.Visibility == Visibility.Visible)
+        {
+            ClosePauses();
+            e.Handled = true;
+            return;
+        }
+
         if (e.Key == Key.Escape && _making != null)
         {
             _making.Cancel();
@@ -1068,6 +1139,10 @@ public partial class VideoEditWindow : Window
     private void SetBusy(bool busy)
     {
         _busy = busy;
+        if (busy)
+        {
+            ClosePauses();
+        }
         WorkBar.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
         WorkBar.Value = 0;
         View.IsEnabled = Lane.IsEnabled = OverlayLane.IsEnabled = Stage.IsEnabled = !busy;
