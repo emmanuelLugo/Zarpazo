@@ -218,4 +218,24 @@ public sealed class VideoExporterTests : IClassFixture<SampleVideos>, IDisposabl
 
         Assert.All(seen, value => Assert.InRange(value, 0, 1));
     }
+
+    [Theory]
+    [InlineData(false)] // pieces joined by Windows
+    [InlineData(true)] // every picture drawn again
+    public async Task Cancelling_half_way_leaves_no_files(bool drawn)
+    {
+        using var stop = new CancellationTokenSource();
+        string target = Path.Combine(_folder, "c.mp4");
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => VideoExporter.ExportAsync(_samples.WithSound, target,
+            [Part(0, 1), Part(2, 3)], drawn ? [new ZoomRegion(0, 2, 2, 0.5, 0.5)] : [], 3, frame: null, new Cancelling(stop), cancel: stop.Token));
+
+        Assert.Empty(Directory.GetFiles(_folder));
+    }
+
+    // Cancels at the first report, from the thread that reports it.
+    private sealed class Cancelling(CancellationTokenSource stop) : IProgress<double>
+    {
+        public void Report(double value) => stop.Cancel();
+    }
 }

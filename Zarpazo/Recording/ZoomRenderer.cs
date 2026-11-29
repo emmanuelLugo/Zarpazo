@@ -32,12 +32,14 @@ internal static class ZoomRenderer
     /// <param name="overlays">The blurs, texts and arrows to draw over every picture, under the pointer; null for none.</param>
     /// <param name="output">The size, quality and frame rate to write; null for the recording's own (see <see cref="VideoExportOptions"/>).
     /// Everything above is worked out at the picture's own size, and the result is made smaller at the end.</param>
+    /// <param name="stop">Cancels the work: nothing is left at the target and <see cref="OperationCanceledException"/> is thrown.</param>
     /// <param name="aspect">The video's shape (see <see cref="VideoAspect"/>); another than the cropped picture's puts it in the middle
     /// of a canvas of that shape, on the frame's background (with no frame chosen, only the background).</param>
     public static async Task RenderAsync(string source, string target, ZoomCamera camera, VideoFrameStyle? frame, IProgress<double>? progress = null,
         CursorLayer? cursor = null, VideoCrop crop = default, PlayClock? clock = null, OverlayLayer? overlays = null, VideoExportOptions? output = null,
-        VideoAspect aspect = VideoAspect.Original, bool motionBlur = false)
+        VideoAspect aspect = VideoAspect.Original, bool motionBlur = false, CancellationToken stop = default)
     {
+        stop.ThrowIfCancellationRequested();
         output ??= VideoExportOptions.Default;
         StorageFile file = await StorageFile.GetFileFromPathAsync(source);
         MediaEncodingProfile profile = await MediaEncodingProfile.CreateFromFileAsync(file);
@@ -80,7 +82,7 @@ internal static class ZoomRenderer
 
         var writer = new Mp4Writer(target, outWidth, outHeight, fps, withAudio, bitsPerPixel, live: false);
         writer.Start();
-        using var cancel = new CancellationTokenSource();
+        using var cancel = CancellationTokenSource.CreateLinkedTokenSource(stop);
         Exception? failure = null;
 
         // Pictures and sound are read by two readers side by side: the encoder takes them in time order, and a file can store
@@ -159,7 +161,11 @@ internal static class ZoomRenderer
                     progress?.Report(Math.Clamp(t / duration, 0, 1));
                 }
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            catch (OperationCanceledException)
+            {
+                // Stopped from outside or by the other reader: ends quietly, so the encoder is still finished below.
+            }
+            catch (Exception ex)
             {
                 Interlocked.CompareExchange(ref failure, ex, null);
                 cancel.Cancel();
@@ -181,7 +187,11 @@ internal static class ZoomRenderer
                 }
                 await WriteRetimedSoundAsync(reader, clock, new SoundLine(writer, cancel.Token));
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            catch (OperationCanceledException)
+            {
+                // Stopped from outside or by the other reader: ends quietly, so the encoder is still finished below.
+            }
+            catch (Exception ex)
             {
                 Interlocked.CompareExchange(ref failure, ex, null);
                 cancel.Cancel();
@@ -204,6 +214,11 @@ internal static class ZoomRenderer
             failure = ex;
         }
 
+        if (stop.IsCancellationRequested)
+        {
+            TryDelete(target);
+            stop.ThrowIfCancellationRequested();
+        }
         if (failure != null)
         {
             TryDelete(target);

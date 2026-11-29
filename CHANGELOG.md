@@ -6,6 +6,9 @@ El flujo de publicación lee la sección de la versión que se etiqueta (`## [0.
 
 ## [Sin publicar]
 
+### Añadido
+- Editor de video: mientras se prepara el video se ve cuánto falta, y se puede cancelar con el botón «Cancelar» o con Esc.
+
 ## [0.14.0] - 2026-11-26
 
 ### Añadido

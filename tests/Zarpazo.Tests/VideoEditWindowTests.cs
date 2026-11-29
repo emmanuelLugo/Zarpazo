@@ -217,6 +217,41 @@ public sealed class VideoEditWindowTests : IClassFixture<SampleVideos>, IDisposa
     }
 
     [Fact]
+    public void Cancelling_a_save_leaves_nothing_behind_and_the_editor_ready()
+    {
+        string copy = Path.Combine(_folder, "recording.mp4");
+        string chosen = Path.Combine(_folder, "elegido.mp4");
+        File.Copy(_samples.Silent, copy);
+
+        Sta.Run(() =>
+        {
+            var window = new VideoEditWindow(copy) { AskSavePath = () => chosen };
+            window.Show();
+            try
+            {
+                Assert.True(Pump(() => window.Timeline != null), "the video should open");
+                window.Timeline!.Split(1);
+                window.Timeline.Delete(0);
+                ClickLater(window.SaveButton);
+                ClickLater(window.CancelWorkButton); // right after the save starts
+
+                Assert.True(Pump(() => window.DeliveryText.Text.StartsWith("Cancelado") && window.SaveButton.IsEnabled, 40000), "the save should stop");
+                Assert.Equal(Visibility.Collapsed, window.CancelWorkButton.Visibility);
+                Assert.False(window.Delivery.Delivered);
+                Assert.Equal([copy], Directory.GetFiles(_folder));
+            }
+            finally
+            {
+                while (window.Timeline?.CanUndo == true)
+                {
+                    window.Timeline.Undo(); // with changes left, closing would stop to ask whether to discard them
+                }
+                window.Close();
+            }
+        });
+    }
+
+    [Fact]
     public void Copying_a_recording_with_nothing_to_change_hands_it_out_as_it_is()
     {
         Sta.Run(() =>

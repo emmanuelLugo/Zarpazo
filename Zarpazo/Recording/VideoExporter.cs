@@ -32,7 +32,8 @@ internal static class VideoExporter
     public static async Task ExportAsync(string source, string target, IReadOnlyList<VideoSegment> segments, IReadOnlyList<ZoomRegion> zooms,
         double sourceDuration, VideoFrameStyle? frame, IProgress<double>? progress = null, CursorTrack? track = null, CursorStyle? cursor = null,
         VideoCrop crop = default, ZoomMotion motion = ZoomMotion.Smooth, IReadOnlyList<VideoOverlay>? overlays = null, bool connectZooms = true,
-        VideoExportOptions? output = null, VideoAspect aspect = VideoAspect.Original, bool followPointer = false, bool motionBlur = false)
+        VideoExportOptions? output = null, VideoAspect aspect = VideoAspect.Original, bool followPointer = false, bool motionBlur = false,
+        CancellationToken cancel = default)
     {
         output ??= VideoExportOptions.Default;
         bool framed = frame is { Enabled: true };
@@ -66,7 +67,7 @@ internal static class VideoExporter
         bool retimed = segments.Any(segment => segment.IsRetimed);
         if (camera.IsEmpty && !framed && pointer == null && drawn == null && !cropped && !retimed && !letterboxed && output.IsDefault)
         {
-            await ExportAsync(source, target, segments, progress);
+            await ExportAsync(source, target, segments, progress, cancel);
             return;
         }
 
@@ -74,7 +75,7 @@ internal static class VideoExporter
         if (whole)
         {
             await ZoomRenderer.RenderAsync(source, target, camera, frame, progress, pointer, crop, overlays: drawn, output: output, aspect: aspect,
-                motionBlur: motionBlur);
+                motionBlur: motionBlur, stop: cancel);
             return;
         }
 
@@ -82,19 +83,13 @@ internal static class VideoExporter
         string joined = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(target))!, Path.GetFileNameWithoutExtension(target) + ".partes.mp4");
         try
         {
-            await ExportAsync(source, joined, segments, new Progress<double>(value => progress?.Report(value * 0.2)));
+            await ExportAsync(source, joined, segments, new Progress<double>(value => progress?.Report(value * 0.2)), cancel);
             await ZoomRenderer.RenderAsync(joined, target, camera, frame, new Progress<double>(value => progress?.Report(0.2 + value * 0.8)), pointer, crop,
-                retimed ? new PlayClock(segments) : null, drawn, output, aspect, motionBlur);
+                retimed ? new PlayClock(segments) : null, drawn, output, aspect, motionBlur, cancel);
         }
         finally
         {
-            try
-            {
-                File.Delete(joined);
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-            }
+            TryDelete(joined);
         }
     }
 
@@ -102,7 +97,8 @@ internal static class VideoExporter
     /// <param name="progress">Reports 0 to 1 while it works.</param>
     /// <exception cref="ArgumentException">There are no pieces, or one is empty or lies outside the video.</exception>
     /// <exception cref="InvalidOperationException">Windows could not make the video.</exception>
-    public static async Task ExportAsync(string source, string target, IReadOnlyList<VideoSegment> segments, IProgress<double>? progress = null)
+    public static async Task ExportAsync(string source, string target, IReadOnlyList<VideoSegment> segments, IProgress<double>? progress = null,
+        CancellationToken cancel = default)
     {
         if (segments.Count == 0)
         {
@@ -136,10 +132,33 @@ internal static class VideoExporter
 
         var operation = composition.RenderToFileAsync(output, MediaTrimmingPreference.Precise, profile);
         operation.Progress = (_, percent) => progress?.Report(percent / 100.0);
-        TranscodeFailureReason failure = await operation;
+        TranscodeFailureReason failure;
+        try
+        {
+            // Cancelled through the operation itself: the await then throws.
+            using CancellationTokenRegistration stop = cancel.Register(operation.Cancel);
+            failure = await operation;
+            cancel.ThrowIfCancellationRequested();
+        }
+        catch (OperationCanceledException)
+        {
+            TryDelete(output.Path); // half a video is of no use
+            throw;
+        }
         if (failure != TranscodeFailureReason.None)
         {
             throw new InvalidOperationException($"Windows no pudo guardar el video ({failure}).");
+        }
+    }
+
+    private static void TryDelete(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
         }
     }
 }

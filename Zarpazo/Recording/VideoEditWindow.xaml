@@ -596,6 +596,8 @@
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,2,0,0">
                     <TextBlock x:Name="DeliveryText" Foreground="{DynamicResource TextSecondary}" FontSize="12" VerticalAlignment="Center"
                                TextTrimming="CharacterEllipsis" />
+                    <Button x:Name="CancelWorkButton" Content="Cancelar" Visibility="Collapsed" Click="OnCancelWork" Focusable="False"
+                            Padding="8,0" Margin="8,-4,0,-4" FontSize="12" ToolTip="Dejar de preparar el video (Esc)" />
                     <Button x:Name="ShowInFolderButton" Style="{StaticResource IconButton}" Visibility="Collapsed" Click="OnShowInFolder"
                             Margin="4,-8,0,-8" ToolTip="Mostrar en la carpeta">
                         <Path Style="{StaticResource Glyph}" Data="{StaticResource FolderGlyph}" />

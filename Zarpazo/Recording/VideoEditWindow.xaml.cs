@@ -40,6 +40,7 @@ public partial class VideoEditWindow : Window
     private bool _opening;
     private int _openAttempts;
     private bool _busy;
+    private CancellationTokenSource? _making; // stops the video being made
     private readonly VideoDelivery _delivery;
     private string? _lastSaved; // where the video was last saved, for "Mostrar en la carpeta"
     private bool _closed;
@@ -825,6 +826,13 @@ public partial class VideoEditWindow : Window
 
     private void OnKeyDown(object sender, KeyEventArgs e)
     {
+        if (e.Key == Key.Escape && _making != null)
+        {
+            _making.Cancel();
+            e.Handled = true;
+            return;
+        }
+
         if (!CanEdit)
         {
             return;
@@ -990,6 +998,7 @@ public partial class VideoEditWindow : Window
         WorkBar.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
         WorkBar.Value = 0;
         View.IsEnabled = Lane.IsEnabled = OverlayLane.IsEnabled = Stage.IsEnabled = !busy;
+        CancelWorkButton.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
         RefreshState();
     }
 
@@ -1011,20 +1020,39 @@ public partial class VideoEditWindow : Window
         }
         try
         {
-            var progress = new Progress<double>(value => WorkBar.Value = value);
+            using var making = _making = new CancellationTokenSource();
+            var remaining = new RemainingTime();
+            long started = Stopwatch.GetTimestamp();
+            var progress = new Progress<double>(value =>
+            {
+                if (_making != making || making.IsCancellationRequested)
+                {
+                    return; // a late report: the text already says how it ended
+                }
+                WorkBar.Value = value;
+                if (remaining.Update(Stopwatch.GetElapsedTime(started).TotalSeconds, value) is { } left)
+                {
+                    DeliveryText.Text = $"Preparando el video… queda {TimeText.Format(left)}";
+                }
+            });
             return await _delivery.PrepareAsync(Recipe, async target =>
             {
                 if (NeedsRendering)
                 {
                     await VideoExporter.ExportAsync(_source, target, _timeline.Segments, _timeline.Zooms, _timeline.SourceDuration, _frame, progress,
                         _track, _cursor, _timeline.Crop, _zoomStyle.Motion, _timeline.Overlays, _zoomStyle.Connect, _export, _timeline.Aspect,
-                        _zoomStyle.Follow, _zoomStyle.Blur);
+                        _zoomStyle.Follow, _zoomStyle.Blur, making.Token);
                 }
                 else
                 {
                     File.Copy(_source, target, overwrite: true); // nothing to change: the recording as it is
                 }
             }, CurrentProject, placeChosen);
+        }
+        catch (OperationCanceledException)
+        {
+            DeliveryText.Text = "Cancelado: no se guardó nada.";
+            return null;
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
@@ -1034,12 +1062,15 @@ public partial class VideoEditWindow : Window
         }
         finally
         {
+            _making = null;
             if (!reused)
             {
                 SetBusy(false);
             }
         }
     }
+
+    private void OnCancelWork(object sender, RoutedEventArgs e) => _making?.Cancel();
 
     private async void OnCopy(object sender, RoutedEventArgs e)
     {
