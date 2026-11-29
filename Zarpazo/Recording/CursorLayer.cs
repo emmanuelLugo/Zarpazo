@@ -1,6 +1,7 @@
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
+using System.Numerics;
 using System.Runtime.InteropServices;
 using MediaColor = System.Windows.Media.Color;
 
@@ -225,9 +226,18 @@ internal sealed class CursorLayer
         });
 
         // Blue and red together, then green, each times keep / 256; the fourth byte left as it is.
+        // Several pixels at once (SIMD) and the few left over one by one.
         static void Scale(Span<uint> pixels, uint keep)
         {
-            foreach (ref uint pixel in pixels)
+            Vector<uint> redBlue = new(0x00FF00FF), green = new(0x0000FF00), fourth = new(0xFF000000), times = new(keep);
+            Span<Vector<uint>> packs = MemoryMarshal.Cast<uint, Vector<uint>>(pixels);
+            foreach (ref Vector<uint> pack in packs)
+            {
+                pack = (pack & fourth)
+                    | (Vector.ShiftRightLogical((pack & redBlue) * times, 8) & redBlue)
+                    | (Vector.ShiftRightLogical((pack & green) * times, 8) & green);
+            }
+            foreach (ref uint pixel in pixels[(packs.Length * Vector<uint>.Count)..])
             {
                 pixel = (pixel & 0xFF000000) | (((pixel & 0x00FF00FF) * keep >> 8) & 0x00FF00FF) | (((pixel & 0x0000FF00) * keep >> 8) & 0x0000FF00);
             }

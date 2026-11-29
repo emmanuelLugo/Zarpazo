@@ -68,6 +68,13 @@ public partial class VideoEditWindow : Window
     private CursorKind _shownKind; // the pointer the preview is drawing
     private readonly List<ShapePath> _clickMarks = [];
     private System.Windows.Media.Effects.Effect? _pointerShadow; // the drawn pointer's shadow, off while it is the gamer one
+    // Made once and changed in place as the video plays (see UpdatePointer).
+    private readonly LinearGradientBrush _rainbowEdge = Rainbow(0, 255), _rainbowGlowWide = Rainbow(0, 40), _rainbowGlow = Rainbow(0, 80);
+    private readonly RectangleGeometry _focusArea = new();
+    private readonly RadialGradientBrush _focusBrush = new([new GradientStop(default, 0), new GradientStop(default, 0.5), new GradientStop(default, 1)]) // clear black
+    {
+        MappingMode = BrushMappingMode.Absolute,
+    };
     private readonly SolidColorBrush _rippleBrush = new(); // the drawings of the click effects, in the chosen colour
     private readonly SolidColorBrush _pulseBrush = new();
     private FrameLayout? _layout; // where the recording sits in the scene; null without a frame
@@ -3213,6 +3220,12 @@ public partial class VideoEditWindow : Window
         _pointerShadow ??= PointerGlyph.Effect;
         PointerGlyph.Effect = gamer ? null : _pointerShadow; // the gamer pointer glows instead
         PointerGlowWide.Data = PointerGlow.Data = gamer ? geometry : null;
+        if (gamer)
+        {
+            PointerEdge.Fill = PointerEdge.Stroke = _rainbowEdge;
+            PointerGlowWide.Stroke = _rainbowGlowWide;
+            PointerGlow.Stroke = _rainbowGlow;
+        }
         PointerGlowWide.StrokeThickness = PointerEdge.StrokeThickness + CursorArt.GlowWidth * 2;
         PointerGlow.StrokeThickness = PointerEdge.StrokeThickness + CursorArt.GlowWidth;
         PointerEdge.Visibility = _cursor.Edge > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -3248,11 +3261,13 @@ public partial class VideoEditWindow : Window
             {
                 if (used == _clickMarks.Count)
                 {
-                    _clickMarks.Add(new ShapePath { StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round });
+                    // Each mark keeps its brush, recoloured every picture.
+                    _clickMarks.Add(new ShapePath { StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, Tag = new SolidColorBrush() });
                     ClickMarks.Children.Add(_clickMarks[used]);
                 }
                 ShapePath mark = _clickMarks[used++];
-                var brush = new SolidColorBrush(Color.FromArgb((byte)Math.Round(255 * shape.Opacity), color.R, color.G, color.B));
+                var brush = (SolidColorBrush)mark.Tag;
+                brush.Color = Color.FromArgb((byte)Math.Round(255 * shape.Opacity), color.R, color.G, color.B);
                 mark.Fill = shape.Width == 0 ? brush : null;
                 mark.Stroke = shape.Width == 0 ? null : brush;
                 mark.StrokeThickness = shape.Width * unit;
@@ -3269,7 +3284,10 @@ public partial class VideoEditWindow : Window
                 }
                 else
                 {
-                    mark.Data = new EllipseGeometry(centre, shape.Radius * unit, shape.Radius * unit);
+                    var circle = mark.Data as EllipseGeometry ?? new EllipseGeometry();
+                    circle.Center = centre;
+                    circle.RadiusX = circle.RadiusY = shape.Radius * unit;
+                    mark.Data = circle;
                 }
                 mark.Visibility = Visibility.Visible;
             }
@@ -3281,17 +3299,14 @@ public partial class VideoEditWindow : Window
             (double focusX, double focusY) = CursorLayer.ToPicture(spot.X, spot.Y, view, _layout, width, height);
             double inner = CursorArt.FocusRadius * unit, outer = inner + CursorArt.FocusFeather * unit;
             Color dark = Color.FromArgb((byte)Math.Round(255 * CursorArt.FocusDim * focus.Strength), 0, 0, 0);
-            var centre = new Point(focusX, focusY);
-            ClickFocus.Data = new RectangleGeometry(new Rect(0, 0, width, height));
-            ClickFocus.Fill = new RadialGradientBrush(
-                [new GradientStop(Colors.Transparent, 0), new GradientStop(Color.FromArgb(0, 0, 0, 0), inner / outer), new GradientStop(dark, 1)])
-            {
-                MappingMode = BrushMappingMode.Absolute,
-                Center = centre,
-                GradientOrigin = centre,
-                RadiusX = outer,
-                RadiusY = outer,
-            };
+            // The same brush and rectangle every picture, only moved and recoloured.
+            _focusArea.Rect = new Rect(0, 0, width, height);
+            ClickFocus.Data ??= _focusArea;
+            ClickFocus.Fill ??= _focusBrush;
+            _focusBrush.Center = _focusBrush.GradientOrigin = new Point(focusX, focusY);
+            _focusBrush.RadiusX = _focusBrush.RadiusY = outer;
+            _focusBrush.GradientStops[1].Offset = inner / outer;
+            _focusBrush.GradientStops[2].Color = dark;
             ClickFocus.Visibility = Visibility.Visible;
         }
         else
@@ -3338,9 +3353,10 @@ public partial class VideoEditWindow : Window
         if (_cursor.Shape == CursorShape.Gamer)
         {
             // The same alphas as the saved video (CursorLayer); the glyph's opacity does the fading here.
-            PointerEdge.Fill = PointerEdge.Stroke = Rainbow(original, 255);
-            PointerGlowWide.Stroke = Rainbow(original, 40);
-            PointerGlow.Stroke = Rainbow(original, 80);
+            Color[] rainbow = CursorArt.Rainbow(original);
+            Recolour(_rainbowEdge, rainbow);
+            Recolour(_rainbowGlowWide, rainbow);
+            Recolour(_rainbowGlow, rainbow);
         }
         PointerGlyph.Visibility = Visibility.Visible;
     }
@@ -3357,6 +3373,16 @@ public partial class VideoEditWindow : Window
             EndPoint = CursorArt.RainbowEnd,
             SpreadMethod = GradientSpreadMethod.Reflect,
         };
+    }
+
+    // The rainbow's new colours on a brush made by Rainbow, keeping its alpha: no new brush each picture.
+    private static void Recolour(LinearGradientBrush brush, Color[] colors)
+    {
+        for (int i = 0; i < colors.Length; i++)
+        {
+            GradientStop stop = brush.GradientStops[i];
+            stop.Color = Color.FromArgb(stop.Color.A, colors[i].R, colors[i].G, colors[i].B);
+        }
     }
 
     private void OnCancel(object sender, RoutedEventArgs e) => Close();
