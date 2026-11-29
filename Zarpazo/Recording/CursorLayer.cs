@@ -194,7 +194,15 @@ internal sealed class CursorLayer
         {
             float radius = (float)(shape.Radius * unit);
             Color paint = ToDrawing(color, shape.Opacity * 255);
-            if (shape.Width == 0)
+            if (shape.Rays > 0)
+            {
+                using var ray = new Pen(paint, (float)(shape.Width * unit)) { StartCap = LineCap.Round, EndCap = LineCap.Round };
+                foreach ((System.Windows.Point from, System.Windows.Point to) in CursorArt.Rays(shape))
+                {
+                    graphics.DrawLine(ray, at.X + (float)(from.X * unit), at.Y + (float)(from.Y * unit), at.X + (float)(to.X * unit), at.Y + (float)(to.Y * unit));
+                }
+            }
+            else if (shape.Width == 0)
             {
                 using var fill = new SolidBrush(paint);
                 graphics.FillEllipse(fill, at.X - radius, at.Y - radius, radius * 2, radius * 2);

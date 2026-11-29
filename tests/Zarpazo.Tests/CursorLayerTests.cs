@@ -98,6 +98,19 @@ public sealed class CursorLayerTests
     }
 
     [Fact]
+    public void A_spark_is_rays_and_a_double_ripple_sends_its_second_ring_later()
+    {
+        ClickShape spark = Assert.Single(CursorArt.ClickShapes(ClickEffect.Sparks, new ClickMark(0, 0, 0.5)));
+        Assert.Equal(CursorArt.SparkRays, spark.Rays);
+        Assert.Equal(CursorArt.SparkRays, CursorArt.Rays(spark).Count());
+
+        Assert.Single(CursorArt.ClickShapes(ClickEffect.DoubleRipple, new ClickMark(0, 0, CursorArt.EchoDelay / 2)));
+        ClickShape[] both = CursorArt.ClickShapes(ClickEffect.DoubleRipple, new ClickMark(0, 0, 0.6)).ToArray();
+        Assert.Equal(2, both.Length);
+        Assert.True(both[1].Radius < both[0].Radius && both[1].Opacity > both[0].Opacity);
+    }
+
+    [Fact]
     public void The_halo_goes_round_the_pointer_when_chosen()
     {
         byte[] bare = Grey();
@@ -217,7 +230,7 @@ public sealed class CursorLayerTests
     public void Every_style_can_be_drawn()
     {
         string? folder = Environment.GetEnvironmentVariable("ZARPAZO_SCREENSHOTS");
-        const int cell = 66;
+        const int cell = 56;
         var sheet = new byte[Width * Height * 4];
         for (int i = 0; i < sheet.Length; i += 4)
         {
@@ -226,24 +239,26 @@ public sealed class CursorLayerTests
             sheet[i] = sheet[i + 1] = sheet[i + 2] = value;
             sheet[i + 3] = 255;
         }
-        (CursorStyle Style, double Seconds)[] cells =
+        // Each cell drawn twice, on the dark half and on the light one; a click cell shows another effect below.
+        (CursorStyle Style, double Seconds, ClickEffect Below)[] cells =
         [
-            (Plain with { Shape = CursorShape.DarkArrow }, 0.5),
-            (Plain with { Shape = CursorShape.LightArrow }, 0.5),
-            (Plain with { Shape = CursorShape.Dot }, 0.5),
-            (Plain with { Shape = CursorShape.ModernArrow }, 0.5),
-            (Plain with { Shape = CursorShape.Ring }, 0.5),
-            (Plain with { Click = ClickEffect.Ripple }, 1.12),
+            (Plain with { Shape = CursorShape.DarkArrow }, 0.5, ClickEffect.None),
+            (Plain with { Shape = CursorShape.LightArrow }, 0.5, ClickEffect.None),
+            (Plain with { Shape = CursorShape.Dot }, 0.5, ClickEffect.None),
+            (Plain with { Shape = CursorShape.ModernArrow }, 0.5, ClickEffect.None),
+            (Plain with { Shape = CursorShape.Ring }, 0.5, ClickEffect.None),
+            (Plain with { Click = ClickEffect.Ripple }, 1.12, ClickEffect.Pulse),
+            (Plain with { Click = ClickEffect.Sparks }, 1.2, ClickEffect.DoubleRipple),
         ];
         for (int row = 0; row < 2; row++)
         {
             for (int column = 0; column < cells.Length; column++)
             {
                 int x = column * cell + 30, y = row * cell + 30;
-                (CursorStyle style, double seconds) = cells[column];
-                if (row == 1 && column == cells.Length - 1)
+                (CursorStyle style, double seconds, ClickEffect below) = cells[column];
+                if (row == 1 && below != ClickEffect.None)
                 {
-                    style = style with { Click = ClickEffect.Pulse };
+                    style = style with { Click = below };
                 }
                 CursorLayer.For(StillAt(x, y), style, [new VideoSegment(0, 5)])!.Draw(sheet, Width, Height, seconds, ZoomView.Full, null);
             }

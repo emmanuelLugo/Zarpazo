@@ -10,4 +10,10 @@ internal enum ClickEffect
 
     /// <summary>A soft round spot that swells and fades.</summary>
     Pulse,
+
+    /// <summary>Short rays that burst out of the click, like a spark.</summary>
+    Sparks,
+
+    /// <summary>Two rings, the second following the first.</summary>
+    DoubleRipple,
 }

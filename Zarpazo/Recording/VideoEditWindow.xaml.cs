@@ -7,7 +7,6 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
-using Ellipse = System.Windows.Shapes.Ellipse;
 using ToggleButton = System.Windows.Controls.Primitives.ToggleButton;
 using ShapePath = System.Windows.Shapes.Path;
 using Shape = System.Windows.Shapes.Shape;
@@ -67,7 +66,7 @@ public partial class VideoEditWindow : Window
     private IReadOnlyList<VideoPreset> _presets;
     private long _presetsClosedAt; // see OnPresets
     private CursorKind _shownKind; // the pointer the preview is drawing
-    private readonly List<Ellipse> _clickMarks = [];
+    private readonly List<ShapePath> _clickMarks = [];
     private readonly SolidColorBrush _rippleBrush = new(); // the drawings of the click effects, in the chosen colour
     private readonly SolidColorBrush _pulseBrush = new();
     private FrameLayout? _layout; // where the recording sits in the scene; null without a frame
@@ -2932,6 +2931,20 @@ public partial class VideoEditWindow : Window
                     Data = Geometry.Parse("M12,3 A9,9 0 1 0 12,21 A9,9 0 1 0 12,3 Z"),
                     Fill = _pulseBrush,
                 },
+                ClickEffect.Sparks => new ShapePath
+                {
+                    Data = Geometry.Parse("M12,2 V7 M12,17 V22 M2,12 H7 M17,12 H22 M4.9,4.9 L8.4,8.4 M15.6,15.6 L19.1,19.1 M4.9,19.1 L8.4,15.6 M15.6,8.4 L19.1,4.9"),
+                    Stroke = _rippleBrush,
+                    StrokeThickness = 1.8,
+                    StrokeStartLineCap = PenLineCap.Round,
+                    StrokeEndLineCap = PenLineCap.Round,
+                },
+                ClickEffect.DoubleRipple => new ShapePath
+                {
+                    Data = Geometry.Parse("M12,2.5 A9.5,9.5 0 1 0 12,21.5 A9.5,9.5 0 1 0 12,2.5 Z M12,6.5 A5.5,5.5 0 1 0 12,17.5 A5.5,5.5 0 1 0 12,6.5 Z M12,10 A2,2 0 1 0 12,14 A2,2 0 1 0 12,10 Z"),
+                    Stroke = _rippleBrush,
+                    StrokeThickness = 1.5,
+                },
                 _ => new ShapePath
                 {
                     Data = Geometry.Parse("M12,3 A9,9 0 1 0 12,21 A9,9 0 1 0 12,3 Z M12,8 A4,4 0 1 0 12,16 A4,4 0 1 0 12,8 Z"),
@@ -2950,6 +2963,8 @@ public partial class VideoEditWindow : Window
                 {
                     ClickEffect.None => "Sin efecto en los clics",
                     ClickEffect.Pulse => "Pulso: una mancha suave que crece y se apaga. El clic derecho añade un anillo; al arrastrar, un anillo sigue al puntero",
+                    ClickEffect.Sparks => "Destello: rayitas que salen del clic, como un chispazo. El clic derecho añade un anillo",
+                    ClickEffect.DoubleRipple => "Doble onda: dos anillos que crecen uno tras otro. El clic derecho añade uno más",
                     _ => "Onda: un anillo que crece desde el puntero. El clic derecho hace dos anillos; al arrastrar, uno sigue al puntero",
                 },
             };
@@ -3073,6 +3088,8 @@ public partial class VideoEditWindow : Window
         {
             ClickEffect.None => "Ninguno",
             ClickEffect.Pulse => "Pulso",
+            ClickEffect.Sparks => "Destello",
+            ClickEffect.DoubleRipple => "Doble onda",
             _ => "Onda",
         };
         CursorResetButton.IsEnabled = _cursor with { Visible = true } != CursorStyle.Default with { Visible = true };
@@ -3212,19 +3229,29 @@ public partial class VideoEditWindow : Window
             {
                 if (used == _clickMarks.Count)
                 {
-                    _clickMarks.Add(new Ellipse());
+                    _clickMarks.Add(new ShapePath { StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round });
                     ClickMarks.Children.Add(_clickMarks[used]);
                 }
-                Ellipse mark = _clickMarks[used++];
+                ShapePath mark = _clickMarks[used++];
                 var brush = new SolidColorBrush(Color.FromArgb((byte)Math.Round(255 * shape.Opacity), color.R, color.G, color.B));
                 mark.Fill = shape.Width == 0 ? brush : null;
                 mark.Stroke = shape.Width == 0 ? null : brush;
                 mark.StrokeThickness = shape.Width * unit;
-                // GDI+ draws the ring's line centred on the circle, WPF inside the ellipse: half a line wider matches them.
-                double outer = (shape.Radius + shape.Width / 2) * unit;
-                mark.Width = mark.Height = outer * 2;
-                Canvas.SetLeft(mark, centreX - outer);
-                Canvas.SetTop(mark, centreY - outer);
+                // A geometry's line is centred on it, as GDI+ draws it.
+                var centre = new Point(centreX, centreY);
+                if (shape.Rays > 0)
+                {
+                    var rays = new GeometryGroup();
+                    foreach ((Point from, Point to) in CursorArt.Rays(shape))
+                    {
+                        rays.Children.Add(new LineGeometry(centre + (Vector)from * unit, centre + (Vector)to * unit));
+                    }
+                    mark.Data = rays;
+                }
+                else
+                {
+                    mark.Data = new EllipseGeometry(centre, shape.Radius * unit, shape.Radius * unit);
+                }
                 mark.Visibility = Visibility.Visible;
             }
         }

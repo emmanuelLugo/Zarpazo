@@ -91,6 +91,26 @@ internal static class CursorArt
     public const double PulseStartRadius = 6;
     public const double PulseEndRadius = 26;
 
+    /// <summary>The spark's rays: how many, how far out they go, and where each starts, as a share of how far it reaches.</summary>
+    public const int SparkRays = 8;
+    public const double SparkStartRadius = 8;
+    public const double SparkEndRadius = 24;
+    public const double RayStartShare = 0.55;
+
+    /// <summary>How far along the first ring of a double ripple the second one starts.</summary>
+    public const double EchoDelay = 0.3;
+
+    /// <summary>Where each ray of a shape starts and ends, round its centre, in the same units.</summary>
+    public static IEnumerable<(Point From, Point To)> Rays(ClickShape shape)
+    {
+        for (int i = 0; i < shape.Rays; i++)
+        {
+            double angle = 2 * Math.PI * i / shape.Rays, dx = Math.Cos(angle), dy = Math.Sin(angle);
+            double inner = shape.Radius * RayStartShare;
+            yield return (new Point(dx * inner, dy * inner), new Point(dx * shape.Radius, dy * shape.Radius));
+        }
+    }
+
     /// <summary>The shadow under the pointer: how far down it falls and how dark it is.</summary>
     public const double ShadowDrop = 1.6;
     public const byte ShadowAlpha = 0x55;
@@ -131,8 +151,18 @@ internal static class CursorArt
         double growth = ClickGrowth(click.Progress), opacity = ClickOpacity(click.Progress);
         bool pulse = effect == ClickEffect.Pulse;
         double start = pulse ? PulseStartRadius : RippleStartRadius, end = pulse ? PulseEndRadius : RippleEndRadius;
+        if (effect == ClickEffect.Sparks)
+        {
+            (start, end) = (SparkStartRadius, SparkEndRadius);
+        }
         double radius = start + (end - start) * growth;
-        yield return new ClickShape(radius, pulse ? 0 : RippleWidth, pulse ? opacity * 0.45 : opacity);
+        yield return effect == ClickEffect.Sparks ? new ClickShape(radius, RippleWidth, opacity, SparkRays)
+            : new ClickShape(radius, pulse ? 0 : RippleWidth, pulse ? opacity * 0.45 : opacity);
+        double echo = (click.Progress - EchoDelay) / (1 - EchoDelay);
+        if (effect == ClickEffect.DoubleRipple && echo > 0)
+        {
+            yield return new ClickShape(start + (end - start) * ClickGrowth(echo), RippleWidth, ClickOpacity(echo));
+        }
         if (click.Secondary)
         {
             yield return new ClickShape(radius * SecondaryRingShare, RippleWidth, opacity);
