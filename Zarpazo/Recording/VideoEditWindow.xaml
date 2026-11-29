@@ -1186,6 +1186,12 @@
                             <TextBlock Foreground="{DynamicResource TextSecondary}" FontSize="11.5" TextWrapping="Wrap" Margin="0,8,0,0"
                                        Text="Con otro formato la grabación queda en el centro, sobre el fondo del Marco. Es de este video y se puede deshacer." />
 
+                            <TextBlock Text="Fundidos" Style="{StaticResource GroupName}" />
+                            <CheckBox x:Name="FadeInBox" Content="Aparecer desde negro" Style="{StaticResource QuietRow}" Click="OnFadesChanged"
+                                      ToolTip="El video empieza en negro y aparece en medio segundo, con el sonido subiendo" />
+                            <CheckBox x:Name="FadeOutBox" Content="Terminar en negro" Style="{StaticResource QuietRow}" Click="OnFadesChanged"
+                                      ToolTip="El video se va a negro en el último medio segundo, con el sonido bajando" />
+
                             <TextBlock Text="Tamaño" Style="{StaticResource GroupName}" />
                             <Border Style="{StaticResource Segments}">
                                 <UniformGrid Columns="4">
@@ -1293,6 +1299,8 @@
                                 <Rectangle x:Name="FocusFrame" Stroke="#8E6CEF" />
                                 <Ellipse x:Name="FocusDot" Fill="#8E6CEF" Stroke="White" />
                             </Canvas>
+                            <!-- A fade from or to black, as the preview plays through it. -->
+                            <Rectangle x:Name="FadeShade" Fill="Black" Opacity="0" IsHitTestVisible="False" />
                             <!-- While the overlays panel is open: the outline and the handles of the chosen one, drawn over the scene
                                  (not zoomed with the picture) so the handles keep their size. -->
                             <Canvas x:Name="OverlayHandles" Visibility="Collapsed" IsHitTestVisible="False" />

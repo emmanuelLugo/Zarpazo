@@ -11,9 +11,14 @@ internal sealed class SoundLine
 
     private readonly Mp4Writer _writer;
     private readonly CancellationToken _cancel;
+    private readonly VideoFades _fades;
+    private readonly double _end;
 
-    public SoundLine(Mp4Writer writer, CancellationToken cancel)
+    /// <param name="fades">The fades of the video, which ends at <paramref name="end"/> seconds.</param>
+    public SoundLine(Mp4Writer writer, CancellationToken cancel, VideoFades fades = default, double end = 0)
     {
+        _fades = fades;
+        _end = end;
         _writer = writer;
         _cancel = cancel;
     }
@@ -45,7 +50,7 @@ internal sealed class SoundLine
             time = Written;
         }
 
-        await _writer.AddAudioAsync(pcm, TimeSpan.FromSeconds(time), _cancel);
+        await _writer.AddAudioAsync(_fades.Apply(pcm, time, _end), TimeSpan.FromSeconds(time), _cancel);
         Written = Math.Max(Written, time + pcm.Length / (double)(BytesPerFrame * Mp4Writer.AudioSampleRate));
     }
 

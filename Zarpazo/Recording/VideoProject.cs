@@ -32,6 +32,10 @@ internal sealed class VideoProject
     /// <summary>The <see cref="VideoAspect"/> as a number; a file without it (kept before the formats existed) is the original shape.</summary>
     public int Aspect { get; set; }
 
+    public bool FadeIn { get; set; }
+
+    public bool FadeOut { get; set; }
+
     public VideoLook? Look { get; set; }
 
     public sealed record SegmentData(double Start, double End, bool Muted, double Speed, double Volume = 1);
@@ -54,10 +58,14 @@ internal sealed class VideoProject
             overlay.X2, overlay.Y2, overlay.Text, overlay.Ink.A == 0 ? null : overlay.Ink.ToString(), overlay.Size))],
         Crop = new CropData(timeline.Crop.Left, timeline.Crop.Top, timeline.Crop.Right, timeline.Crop.Bottom),
         Aspect = (int)timeline.Aspect,
+        FadeIn = timeline.Fades.In,
+        FadeOut = timeline.Fades.Out,
         Look = look,
     };
 
     public VideoAspect ToAspect() => Enum.IsDefined((VideoAspect)Aspect) ? (VideoAspect)Aspect : VideoAspect.Original;
+
+    public VideoFades ToFades() => new(FadeIn, FadeOut);
 
     public IReadOnlyList<VideoSegment> ToSegments() =>
         [.. Segments.Select(segment => new VideoSegment(segment.Start, segment.End, segment.Muted, segment.Speed, segment.Volume))];

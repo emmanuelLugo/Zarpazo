@@ -12,6 +12,7 @@ El flujo de publicación lee la sección de la versión que se etiqueta (`## [0.
 - Editor de video: «Quitar silencios» marca en rojo las pausas sin sonido y dice cuánto se acorta el video antes de cortar. Se elige desde qué duración (0,6, 0,8 o 1,5 s) y si se conservan los momentos con clics. Son cortes normales: se ajustan y se deshacen con Ctrl+Z.
 - Editor de video: teclas Q y W (y menú de la línea de tiempo) para quitar de la parte lo que está antes o después de la línea roja.
 - Editor de video: volumen de cada parte, del 25 al 300 %, con un limitador para que no sature. En la vista previa se oye hasta el 200 %.
+- Editor de video, panel Exportar: fundidos «Aparecer desde negro» y «Terminar en negro», de medio segundo, en la imagen y el sonido.
 
 ### Cambiado
 - Editor de video: los videos con partes cortadas se arman directamente desde la grabación, en un solo paso. Se guardan más rápido y ya no se traban cuando hay muchas partes.

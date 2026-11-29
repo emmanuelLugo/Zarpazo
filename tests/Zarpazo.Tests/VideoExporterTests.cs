@@ -34,12 +34,14 @@ public sealed class VideoExporterTests : IClassFixture<SampleVideos>, IDisposabl
         await MediaClip.CreateFromFileAsync(await StorageFile.GetFileFromPathAsync(path));
 
     // How bright the first picture of a video is: the samples get brighter every frame, so this says where in the original it came from.
-    private static async Task<int> FirstPictureBrightnessAsync(string path)
+    private static async Task<int> FirstPictureBrightnessAsync(string path) => await BrightnessAsync(path, 0);
+
+    private static async Task<int> BrightnessAsync(string path, double seconds)
     {
         MediaClip clip = await OpenAsync(path);
         var composition = new MediaComposition();
         composition.Clips.Add(clip);
-        using IRandomAccessStream stream = await composition.GetThumbnailAsync(TimeSpan.Zero, 64, 36, VideoFramePrecision.NearestFrame);
+        using IRandomAccessStream stream = await composition.GetThumbnailAsync(TimeSpan.FromSeconds(seconds), 64, 36, VideoFramePrecision.NearestFrame);
         var decoder = BitmapDecoder.Create(stream.AsStreamForRead(), BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
         BitmapSource picture = new FormatConvertedBitmap(decoder.Frames[0], System.Windows.Media.PixelFormats.Bgra32, null, 0);
         var pixel = new byte[4];
@@ -194,6 +196,20 @@ public sealed class VideoExporterTests : IClassFixture<SampleVideos>, IDisposabl
         Assert.InRange(LoudestIn(target, 0.2, 0.8), 1000, 2200);
         Assert.InRange(LoudestIn(target, 1.2, 1.8), 5000, 7200);
         Assert.InRange(LoudestIn(target, 2.2, 2.8), 14000, 31000);
+    }
+
+    [Fact]
+    public async Task The_fades_take_picture_and_sound_down_at_the_ends()
+    {
+        string target = Path.Combine(_folder, "fades.mp4");
+
+        await VideoExporter.ExportAsync(_samples.WithSound, target, [Part(0, 3)], [], 3, frame: null, fades: new VideoFades(true, true));
+
+        Assert.True(LoudestIn(target, 0, 0.05) < 1500, "the sound starts quiet");
+        Assert.True(LoudestIn(target, 1.2, 1.8) > 5000, "and is whole in the middle");
+        Assert.True(LoudestIn(target, 2.93, 3) < 1500, "and ends quiet");
+        Assert.InRange(await BrightnessAsync(target, 1.5), 60, 130); // the recording as it was
+        Assert.InRange(await BrightnessAsync(target, 2.97), 0, 40);  // its brightest moment, gone to black
     }
 
     [Fact]

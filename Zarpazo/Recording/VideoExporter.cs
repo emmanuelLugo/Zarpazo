@@ -37,7 +37,7 @@ internal static class VideoExporter
         double sourceDuration, VideoFrameStyle? frame, IProgress<double>? progress = null, CursorTrack? track = null, CursorStyle? cursor = null,
         VideoCrop crop = default, ZoomMotion motion = ZoomMotion.Smooth, IReadOnlyList<VideoOverlay>? overlays = null, bool connectZooms = true,
         VideoExportOptions? output = null, VideoAspect aspect = VideoAspect.Original, bool followPointer = false, bool motionBlur = false,
-        CancellationToken cancel = default)
+        VideoFades fades = default, CancellationToken cancel = default)
     {
         output ??= VideoExportOptions.Default;
         bool framed = frame is { Enabled: true };
@@ -68,16 +68,17 @@ internal static class VideoExporter
         bool cropped = area is { IsWhole: false };
         // Windows' editing engine cannot change speed either, nor raise the volume without crackle.
         bool resounded = segments.Any(segment => segment.IsRetimed || segment.Gain != 1);
-        if (camera.IsEmpty && !framed && pointer == null && drawn == null && !cropped && !resounded && !letterboxed && output.IsDefault
+        if (camera.IsEmpty && !framed && pointer == null && drawn == null && !cropped && !resounded && !letterboxed && output.IsDefault && fades.IsNone
             && segments.Count <= MaxJoinedPieces)
         {
             await ExportAsync(source, target, segments, progress, cancel);
             return;
         }
 
-        bool whole = segments.Count == 1 && segments[0].Start <= 0 && segments[0].End >= sourceDuration - 0.001 && !segments[0].Muted && !resounded;
+        bool whole = segments.Count == 1 && segments[0].Start <= 0 && segments[0].End >= sourceDuration - 0.001 && !segments[0].Muted && !resounded
+            && fades.IsNone; // the fades change the sound too, which only the pieces' way writes again
         await ZoomRenderer.RenderAsync(source, target, camera, frame, progress, pointer, crop, whole ? null : new PlayClock(segments), drawn,
-            output, aspect, motionBlur, cancel);
+            output, aspect, motionBlur, fades, cancel);
     }
 
     /// <summary>Writes <paramref name="target"/> with the <paramref name="segments"/> of <paramref name="source"/> one after the other.</summary>

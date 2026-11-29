@@ -80,6 +80,7 @@ public partial class VideoEditWindow : Window
     private bool _showingCrop;
     private VideoCrop? _shownCrop; // the crop the scene was last laid out for
     private VideoAspect _shownAspect; // and the shape
+    private VideoFades _shownFades;
     private CropEdges _cropGrab; // the sides of the crop's rectangle being dragged on the picture
     private VideoCrop _cropGrabStart;
     private Point _cropGrabFrom;
@@ -225,7 +226,8 @@ public partial class VideoEditWindow : Window
             if (_project != null)
             {
                 // Carrying on from a saved edit: it is where this one starts, with its own look.
-                _timeline.Load(_project.ToSegments(), _project.ToZooms(), _project.ToCrop(), _project.ToOverlays(), Look, _project.ToAspect());
+                _timeline.Load(_project.ToSegments(), _project.ToZooms(), _project.ToCrop(), _project.ToOverlays(), Look, _project.ToAspect(),
+                    _project.ToFades());
             }
             else
             {
@@ -250,6 +252,7 @@ public partial class VideoEditWindow : Window
             ShowCropChoices();
             _shownAspect = _timeline.Aspect;
             ShowAspect();
+            ShowFades();
             ApplyFrame();
             View.SelectedIndex = 0;
             SetPlayhead(0);
@@ -371,6 +374,10 @@ public partial class VideoEditWindow : Window
             _shownAspect = _timeline.Aspect;
             ShowAspect();
             ScheduleScene(); // another shape: the stage takes the new size
+        }
+        if (_timeline.Fades != _shownFades)
+        {
+            ShowFades();
         }
         if (overlaysChanged)
         {
@@ -587,6 +594,7 @@ public partial class VideoEditWindow : Window
         {
             Player.Pause();
             _playing = false;
+            FadeShade.Opacity = 0;
             if (CropTab.IsChecked == true)
             {
                 ApplyFrame(); // back to the whole recording, to go on choosing the crop
@@ -1169,7 +1177,7 @@ public partial class VideoEditWindow : Window
     // The recording has to be made again: pieces cut or moved, zooms (the automatic ones count), a frame, a pointer to draw,
     // or a crop. Otherwise the finished video is the recording itself.
     internal bool NeedsRendering => _timeline != null
-        && (_timeline.IsEdited || _timeline.Zooms.Count > 0 || _timeline.Overlays.Count > 0 || _frame.Enabled || !_timeline.Crop.IsNone || !_export.IsDefault || Letterboxed
+        && (_timeline.IsEdited || _timeline.Zooms.Count > 0 || _timeline.Overlays.Count > 0 || _frame.Enabled || !_timeline.Crop.IsNone || !_export.IsDefault || Letterboxed || !_timeline.Fades.IsNone
             || CursorLayer.For(_track, _cursor, _timeline.Segments) != null);
 
     // The video is another shape than its picture, so the picture goes on a background.
@@ -1178,7 +1186,7 @@ public partial class VideoEditWindow : Window
     // Every choice that changes the finished video: when it is the same as last time, the video already made is used again.
     private string Recipe => _timeline == null ? "" : string.Join("|",
         string.Join(";", _timeline.Segments), string.Join(";", _timeline.Zooms), _frame, CursorLayer.For(_track, _cursor, _timeline.Segments) != null ? _cursor : "",
-        _timeline.Crop, _timeline.Zooms.Count > 0 ? $"{_zoomStyle.Motion}{_zoomStyle.Connect}{_zoomStyle.Follow && _track != null}" : "", _zoomStyle.Blur, string.Join(";", _timeline.Overlays), _export, _timeline.Aspect);
+        _timeline.Crop, _timeline.Zooms.Count > 0 ? $"{_zoomStyle.Motion}{_zoomStyle.Connect}{_zoomStyle.Follow && _track != null}" : "", _zoomStyle.Blur, string.Join(";", _timeline.Overlays), _export, _timeline.Aspect, _timeline.Fades);
 
     private void SetBusy(bool busy)
     {
@@ -1233,7 +1241,7 @@ public partial class VideoEditWindow : Window
                 {
                     await VideoExporter.ExportAsync(_source, target, _timeline.Segments, _timeline.Zooms, _timeline.SourceDuration, _frame, progress,
                         _track, _cursor, _timeline.Crop, _zoomStyle.Motion, _timeline.Overlays, _zoomStyle.Connect, _export, _timeline.Aspect,
-                        _zoomStyle.Follow, _zoomStyle.Blur, making.Token);
+                        _zoomStyle.Follow, _zoomStyle.Blur, _timeline.Fades, making.Token);
                 }
                 else
                 {
@@ -1377,7 +1385,7 @@ public partial class VideoEditWindow : Window
     // draws, the playhead is carried on from the last reading by the time that has passed.
     private void OnRendering(object? sender, EventArgs e)
     {
-        if (_playing && (_previewCamera is { IsEmpty: false } || _motion != null || _timeline?.Overlays.Count > 0))
+        if (_playing && (_previewCamera is { IsEmpty: false } || _motion != null || _timeline?.Overlays.Count > 0 || _timeline?.Fades.IsNone == false))
         {
             double since = Math.Min(0.1, Stopwatch.GetElapsedTime(_playheadStamp).TotalSeconds);
             ApplyZoomPreview(_playhead + since);
@@ -1400,6 +1408,7 @@ public partial class VideoEditWindow : Window
         bool picking = chosen >= 0 && !_playing && !cropping && _timeline != null && chosen < _timeline.Zooms.Count;
         ZoomView view = picking || cropping ? ZoomView.Full : camera.ViewAt(time);
         _shownView = view;
+        PreviewFade(time);
         UpdatePointer(time, view);
         UpdateOverlayLayer(time, view);
         Scene.RenderTransform = view.IsFull
@@ -2260,6 +2269,38 @@ public partial class VideoEditWindow : Window
             : AspectTallTile.IsChecked == true ? VideoAspect.Tall
             : AspectSquareTile.IsChecked == true ? VideoAspect.Square
             : VideoAspect.Original);
+    }
+
+    // Like the shape, the fades belong to the edit.
+    private void ShowFades()
+    {
+        _shownFades = _timeline?.Fades ?? default;
+        FadeInBox.IsChecked = _shownFades.In;
+        FadeOutBox.IsChecked = _shownFades.Out;
+    }
+
+    private void OnFadesChanged(object sender, RoutedEventArgs e)
+    {
+        if (CanEdit)
+        {
+            _timeline!.SetFades(new VideoFades(FadeInBox.IsChecked == true, FadeOutBox.IsChecked == true));
+        }
+        else
+        {
+            ShowFades();
+        }
+    }
+
+    // While playing, the picture and the sound fade as the saved video's will; paused, the picture is shown whole to work on it.
+    private void PreviewFade(double time)
+    {
+        VideoFades fades = _timeline?.Fades ?? default;
+        double level = _playing && _timeline != null ? fades.At(time, _timeline.Duration) : 1;
+        FadeShade.Opacity = 1 - level;
+        if (_playing && !fades.IsNone && _playIndex < _timeline!.Segments.Count)
+        {
+            Player.Volume = Math.Min(1, PlayerVolume * _timeline.Segments[_playIndex].Gain) * level;
+        }
     }
 
     private void ShowExportSize()

@@ -37,7 +37,8 @@ internal static class ZoomRenderer
     /// of a canvas of that shape, on the frame's background (with no frame chosen, only the background).</param>
     public static async Task RenderAsync(string source, string target, ZoomCamera camera, VideoFrameStyle? frame, IProgress<double>? progress = null,
         CursorLayer? cursor = null, VideoCrop crop = default, PlayClock? clock = null, OverlayLayer? overlays = null, VideoExportOptions? output = null,
-        VideoAspect aspect = VideoAspect.Original, bool motionBlur = false, CancellationToken stop = default)
+        VideoAspect aspect = VideoAspect.Original, bool motionBlur = false, VideoFades fades = default,
+        CancellationToken stop = default)
     {
         stop.ThrowIfCancellationRequested();
         output ??= VideoExportOptions.Default;
@@ -175,6 +176,7 @@ internal static class ZoomRenderer
                     (ZoomView, ZoomView)? pointerShutter = sharp == null ? null
                         : (camera.ViewAt(t - MotionBlur.PointerShutterSeconds / 2), camera.ViewAt(t + MotionBlur.PointerShutterSeconds / 2));
                     cursor?.Draw(canvas, width, height, t, view, layout, pointerShutter);
+                    VideoFades.Darken(canvas, fades.At(t, duration - frame)); // the last picture is the black one
                     if (full != null)
                     {
                         PictureShrinker.Shrink(full, width, height, picture, outWidth, outHeight);
@@ -204,7 +206,7 @@ internal static class ZoomRenderer
             {
                 if (clock != null)
                 {
-                    await WriteEditedSoundAsync(source, clock, new SoundLine(writer, cancel.Token), cancel.Token);
+                    await WriteEditedSoundAsync(source, clock, new SoundLine(writer, cancel.Token, fades, clock.Duration), cancel.Token);
                     return;
                 }
                 using var reader = new AudioChunkReader(source);

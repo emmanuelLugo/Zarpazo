@@ -327,4 +327,31 @@ public sealed class EditTimelineTests
 
         Assert.Equal(new VideoSegment(0, 5), timeline.Segments[0]);
     }
+
+    [Fact]
+    public void Fades_are_an_edit_that_is_kept_and_undone()
+    {
+        var timeline = new EditTimeline(10);
+
+        Assert.True(timeline.SetFades(new VideoFades(In: true)));
+        Assert.True(timeline.HasChanges);
+        Assert.False(timeline.SetFades(new VideoFades(In: true)));
+        Assert.Equal(new VideoFades(In: true), VideoProject.FromJson(VideoProject.Capture(timeline, VideoLook.Default).ToJson())!.ToFades());
+
+        timeline.Undo();
+        Assert.True(timeline.Fades.IsNone);
+        Assert.False(timeline.HasChanges);
+    }
+
+    [Fact]
+    public void A_fade_goes_from_black_to_the_picture_and_back()
+    {
+        var both = new VideoFades(true, true);
+
+        Assert.Equal([0, 0.5, 1, 0.5, 0], new[] { 0, 0.25, 5, 9.75, 10 }.Select(time => both.At(time, 10)));
+        Assert.Equal(1, new VideoFades(Out: true).At(0, 10));
+        byte[] picture = [200, 100, 50, 255];
+        VideoFades.Darken(picture, 0.5);
+        Assert.Equal([100, 50, 25, 127], picture);
+    }
 }

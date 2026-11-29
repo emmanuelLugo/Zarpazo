@@ -296,6 +296,36 @@ public sealed class VideoEditWindowTests : IClassFixture<SampleVideos>, IDisposa
     }
 
     [Fact]
+    public void A_fade_chosen_in_the_export_panel_belongs_to_the_edit()
+    {
+        Sta.Run(() =>
+        {
+            var window = new VideoEditWindow(_samples.Silent, delivery: new VideoDelivery(_samples.Silent, Path.Combine(_folder, "listo.mp4")));
+            window.Show();
+            try
+            {
+                Assert.True(Pump(() => window.Timeline != null), "the video should open");
+                window.FadeOutBox.IsChecked = true;
+                window.FadeOutBox.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+
+                Assert.Equal(new VideoFades(Out: true), window.Timeline!.Fades);
+                Assert.True(window.NeedsRendering);
+
+                window.Timeline.Undo();
+                Assert.False(window.FadeOutBox.IsChecked);
+            }
+            finally
+            {
+                while (window.Timeline?.CanUndo == true)
+                {
+                    window.Timeline.Undo();
+                }
+                window.Close();
+            }
+        });
+    }
+
+    [Fact]
     public void Copying_a_recording_with_nothing_to_change_hands_it_out_as_it_is()
     {
         Sta.Run(() =>
