@@ -15,10 +15,16 @@ El flujo de publicación lee la sección de la versión que se etiqueta (`## [0.
 - Editor de video, panel Exportar: fundidos «Aparecer desde negro» y «Terminar en negro», de medio segundo, en la imagen y el sonido.
 - Ventana «Novedades» dentro de la app: qué trae cada versión pendiente antes de actualizar, y qué cambió después de hacerlo.
 - Configuración > Acerca de: «Historial de cambios», con lo que trajo cada versión.
+- Editor de video, panel Cursor: formas nuevas «Flecha moderna», «Anillo» y «Gamer RGB» (borde de neón que recorre el arcoíris mientras el video avanza, con clics del mismo color).
+- Editor de video, panel Cursor: color del puntero y grosor del borde, de «Sin» a 200 %.
+- Editor de video, panel Cursor: efectos de clic «Destello» y «Doble onda», y «Foco al hacer clic», que oscurece un instante todo menos un círculo alrededor del clic.
 
 ### Cambiado
 - Las actualizaciones van de una en una y en orden: quien está varias versiones atrás instala la siguiente, y después la que sigue, hasta la última.
 - Editor de video: los videos con partes cortadas se arman directamente desde la grabación, en un solo paso. Se guardan más rápido y ya no se traban cuando hay muchas partes.
+
+### Corregido
+- Editor de video: cancelar un guardado apenas empezado podía cerrar Zarpazo de golpe.
 
 ## [0.14.0] - 2026-11-26
 
