@@ -65,6 +65,18 @@ public sealed class VideoExporterTests : IClassFixture<SampleVideos>, IDisposabl
     }
 
     [Fact]
+    public async Task A_save_cancelled_before_it_begins_stops_and_leaves_no_file()
+    {
+        // It must not even start Windows' engine, whose operation crashed the app when cancelled as soon as it was made.
+        string target = Path.Combine(_folder, "cancelled.mp4");
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => VideoExporter.ExportAsync(_samples.Silent, target, new[] { Part(1, 2) }, cancel: new CancellationToken(canceled: true)));
+
+        Assert.False(File.Exists(target));
+    }
+
+    [Fact]
     public async Task The_sound_track_survives_the_cut()
     {
         string target = Path.Combine(_folder, "cut-sound.mp4");

@@ -113,16 +113,20 @@ internal static class VideoExporter
             composition.Clips.Add(clip);
         }
 
-        StorageFolder folder = await StorageFolder.GetFolderFromPathAsync(Path.GetDirectoryName(Path.GetFullPath(target))!);
-        StorageFile output = await folder.CreateFileAsync(Path.GetFileName(target), CreationCollisionOption.ReplaceExisting);
         // The same picture size, frame rate and sound settings as the recording, so nothing but the content changes.
         MediaEncodingProfile profile = await MediaEncodingProfile.CreateFromFileAsync(file);
+        StorageFolder folder = await StorageFolder.GetFolderFromPathAsync(Path.GetDirectoryName(Path.GetFullPath(target))!);
+        cancel.ThrowIfCancellationRequested(); // before the file is made, so nothing is left behind
+        StorageFile output = await folder.CreateFileAsync(Path.GetFileName(target), CreationCollisionOption.ReplaceExisting);
 
-        var operation = composition.RenderToFileAsync(output, MediaTrimmingPreference.Precise, profile);
-        operation.Progress = (_, percent) => progress?.Report(percent / 100.0);
         TranscodeFailureReason failure;
         try
         {
+            // A save cancelled before it began is not started: cancelling the engine's operation as soon as it is made
+            // crashes the app (AccessViolationException inside Cancel, which Register calls at once for a cancelled token).
+            cancel.ThrowIfCancellationRequested();
+            var operation = composition.RenderToFileAsync(output, MediaTrimmingPreference.Precise, profile);
+            operation.Progress = (_, percent) => progress?.Report(percent / 100.0);
             // Cancelled through the operation itself: the await then throws.
             using CancellationTokenRegistration stop = cancel.Register(operation.Cancel);
             failure = await operation;
