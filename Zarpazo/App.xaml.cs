@@ -7,6 +7,7 @@ using System.Windows;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Zarpazo.Capture;
+using Zarpazo.Christmas;
 using Zarpazo.Diagnostics;
 using Zarpazo.Guide;
 using Zarpazo.History;
@@ -58,6 +59,7 @@ public partial class App : Application
     private UpdateToast? _updatedToast; // the card that says Zarpazo was just updated
     private Version? _justUpdatedTo; // set on a start after an update, until the card has been shown
     private Version? _updatedFrom; // the version that ran before it
+    private bool _christmasForced; // started with --navidad: the Christmas animation plays any day
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -72,6 +74,12 @@ public partial class App : Application
         {
             Shutdown();
             return;
+        }
+
+        _christmasForced = e.Args.Contains(ChristmasEasterEgg.ForceArgument, StringComparer.OrdinalIgnoreCase);
+        if (ChristmasEasterEgg.IsActive(DateTime.Now, _christmasForced))
+        {
+            Dispatcher.BeginInvoke(ChristmasEasterEgg.WarmUp, DispatcherPriority.ApplicationIdle);
         }
 
         _settings = new SettingsStore(SettingsStore.DefaultPath);
@@ -936,7 +944,16 @@ public partial class App : Application
         }
 
         _overlay = new OverlayWindow(image, bounds, windows, _settings, _history, initialArea: area);
-        _overlay.AreaUsed += used => _lastArea = used;
+        bool delivered = false; // copied or saved: the cat does not come for a pin, a recording or a scroll capture
+        _overlay.Delivered += (_, _) => delivered = true;
+        _overlay.AreaUsed += used =>
+        {
+            _lastArea = used;
+            if (delivered && ChristmasEasterEgg.IsActive(DateTime.Now, _christmasForced))
+            {
+                ChristmasEasterEgg.Play(used);
+            }
+        };
         _overlay.RecordRequested += BeginRecording;
         _overlay.ScrollRequested += BeginScrollCapture;
         _overlay.SetGroup(_guide.AddsOnCapture, _guide.Steps.Count);
