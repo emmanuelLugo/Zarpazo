@@ -533,6 +533,12 @@
                 <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
                 <Setter Property="HorizontalAlignment" Value="Right" />
             </Style>
+            <!-- The name of a row of colours, so two rows of them can be told apart. -->
+            <Style x:Key="SwatchName" TargetType="TextBlock">
+                <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
+                <Setter Property="FontSize" Value="12" />
+                <Setter Property="Margin" Value="0,4,0,6" />
+            </Style>
             <Style x:Key="Segments" TargetType="Border">
                 <Setter Property="Padding" Value="3" />
                 <Setter Property="CornerRadius" Value="9" />
@@ -693,7 +699,23 @@
             <Border Grid.Column="1" Margin="4,14,0,12" CornerRadius="12" Background="{DynamicResource InputBackground}"
                     BorderBrush="{DynamicResource Border}" BorderThickness="1">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False" Padding="16,14"
-                              PreviewMouseLeftButtonDown="OnPanelRowsDown" PreviewMouseLeftButtonUp="OnPanelRowsUp" LostMouseCapture="OnPanelRowsUp">
+                              Background="Transparent" PreviewMouseLeftButtonDown="OnPanelRowsDown" PreviewMouseLeftButtonUp="OnPanelRowsUp" LostMouseCapture="OnPanelRowsUp">
+                    <ScrollViewer.Resources>
+                        <!-- A thinner bar, seen only while the pointer is on the panel (or dragging it). -->
+                        <Style TargetType="ScrollBar" BasedOn="{StaticResource {x:Type ScrollBar}}">
+                            <Setter Property="Width" Value="10" />
+                            <Setter Property="MinWidth" Value="10" />
+                            <Style.Triggers>
+                                <MultiDataTrigger>
+                                    <MultiDataTrigger.Conditions>
+                                        <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ScrollViewer}}" Value="False" />
+                                        <Condition Binding="{Binding IsMouseCaptureWithin, RelativeSource={RelativeSource Self}}" Value="False" />
+                                    </MultiDataTrigger.Conditions>
+                                    <Setter Property="Opacity" Value="0" />
+                                </MultiDataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </ScrollViewer.Resources>
                     <Grid>
                         <!-- The frame: a background behind the recording, room around it, rounded corners and a shadow. -->
                         <StackPanel x:Name="FramePanel">
@@ -910,14 +932,22 @@
                                     <TextBlock x:Name="CursorShapeName" Style="{StaticResource GroupChoice}" />
                                 </Grid>
                                 <UniformGrid x:Name="CursorShapes" Columns="3" Margin="0,0,-6,6" />
-                                <StackPanel x:Name="CursorFills" Orientation="Horizontal" Margin="0,2,0,8" />
-                                <Grid>
-                                    <Slider x:Name="CursorSizeSlider" Style="{StaticResource Scrub}" Minimum="1" Maximum="3" SmallChange="0.1" LargeChange="0.5"
-                                            ValueChanged="OnCursorSlider" AutomationProperties.Name="Tamaño" ToolTip="Cuántas veces más grande que el puntero en la pantalla" />
-                                    <TextBlock Text="Tamaño" Style="{StaticResource ScrubLabel}" />
-                                    <TextBlock x:Name="CursorSizeText" Style="{StaticResource ScrubValue}" />
+                                <TextBlock Text="Color del puntero" Style="{StaticResource SwatchName}" />
+                                <StackPanel x:Name="CursorFills" Orientation="Horizontal" Margin="0,0,0,8" />
+                                <Grid Margin="0,0,0,6">
+                                    <Grid Margin="0,0,36,0">
+                                        <Slider x:Name="CursorSizeSlider" Style="{StaticResource Scrub}" Minimum="1" Maximum="3" SmallChange="0.1" LargeChange="0.5"
+                                                ValueChanged="OnCursorSlider" AutomationProperties.Name="Tamaño" ToolTip="Cuántas veces más grande que el puntero en la pantalla" />
+                                        <TextBlock Text="Tamaño" Style="{StaticResource ScrubLabel}" />
+                                        <TextBlock x:Name="CursorSizeText" Style="{StaticResource ScrubValue}" />
+                                    </Grid>
+                                    <ToggleButton x:Name="CursorSizeMore" Style="{StaticResource MoreToggle}" VerticalAlignment="Center" Click="OnPanelMore" Tag="pointer"
+                                                  AutomationProperties.Name="Más opciones del puntero" ToolTip="Ajustar el borde">
+                                        <Path Style="{StaticResource Glyph}" Data="{StaticResource ExportGlyph}" />
+                                    </ToggleButton>
                                 </Grid>
-                                <Grid>
+                                <Grid x:Name="CursorSizeDetails" Margin="14,0,36,6"
+                                      Visibility="{Binding IsChecked, ElementName=CursorSizeMore, Converter={StaticResource SectionVisible}}">
                                     <Slider x:Name="CursorEdgeSlider" Style="{StaticResource Scrub}" Minimum="0" Maximum="2" SmallChange="0.25" LargeChange="0.5"
                                             ValueChanged="OnCursorSlider" AutomationProperties.Name="Borde" ToolTip="El contorno que separa el puntero del fondo: al mínimo no hay" />
                                     <TextBlock Text="Borde" Style="{StaticResource ScrubLabel}" />
@@ -960,17 +990,19 @@
                                           ToolTip="Tras 2 segundos quieto, el puntero se desvanece; vuelve justo cuando se mueve" />
 
                                 <Grid>
-                                    <TextBlock Text="Efecto de clic" Style="{StaticResource GroupName}" />
+                                    <TextBlock Text="Efectos" Style="{StaticResource GroupName}" />
                                     <TextBlock x:Name="CursorClickName" Style="{StaticResource GroupChoice}" />
                                 </Grid>
-                                <UniformGrid x:Name="CursorClicks" Columns="3" Margin="0,0,-6,0" />
-                                <StackPanel x:Name="CursorTints" Orientation="Horizontal" Margin="0,8,0,6" />
+                                <UniformGrid x:Name="CursorClicks" Columns="5" Margin="0,0,-6,6" />
+                                <TextBlock Text="Color de clic y halo" Style="{StaticResource SwatchName}" />
+                                <StackPanel x:Name="CursorTints" Orientation="Horizontal" Margin="0,0,0,8" />
                                 <CheckBox x:Name="CursorBounceBox" Content="Rebote al hacer clic" Style="{StaticResource QuietRow}" Click="OnCursorChanged"
                                           ToolTip="El puntero se encoge un instante en cada clic, como si se presionara" />
-                                <CheckBox x:Name="CursorHaloBox" Content="Halo alrededor del cursor" Style="{StaticResource QuietRow}" Click="OnCursorChanged"
-                                          ToolTip="Un círculo del color elegido acompaña siempre al puntero, para seguirlo con la vista" />
                                 <CheckBox x:Name="CursorFocusBox" Content="Foco al hacer clic" Style="{StaticResource QuietRow}" Click="OnCursorChanged"
                                           ToolTip="En cada clic la imagen se oscurece un instante, menos un círculo alrededor del clic" />
+                                <!-- Apart from the rest: it is there all along, not only at a click. -->
+                                <CheckBox x:Name="CursorHaloBox" Content="Halo alrededor del cursor" Style="{StaticResource QuietRow}" Margin="0,8,0,6" Click="OnCursorChanged"
+                                          ToolTip="Un círculo del color elegido acompaña siempre al puntero, para seguirlo con la vista" />
                             </StackPanel>
                         </StackPanel>
 

@@ -707,6 +707,7 @@ public sealed class VideoEditWindowTests : IClassFixture<SampleVideos>, IDisposa
                 Assert.Equal(1 + Enum.GetValues<ClickTint>().Length, window.CursorFills.Children.Count); // its own colour first
                 Assert.Equal(Visibility.Hidden, window.CursorResetButton.Visibility);
                 Assert.Equal(Visibility.Collapsed, window.CursorMotionDetails.Visibility);
+                Assert.Equal(Visibility.Collapsed, window.CursorSizeDetails.Visibility);
                 Assert.True(window.NeedsRendering, "the pointer has to be drawn in");
 
                 window.CursorTab.IsChecked = true;

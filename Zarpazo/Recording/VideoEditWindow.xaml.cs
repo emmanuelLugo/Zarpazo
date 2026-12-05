@@ -3041,7 +3041,10 @@ public partial class VideoEditWindow : Window
         System.Windows.Automation.AutomationProperties.SetName(own, "Color propio");
         own.Checked += OnCursorChanged;
         CursorFills.Children.Insert(0, own);
-        CursorMotionMore.IsChecked = OpenPanelOptions.Contains((string)CursorMotionMore.Tag);
+        foreach (ToggleButton toggle in new[] { CursorSizeMore, CursorMotionMore })
+        {
+            toggle.IsChecked = OpenPanelOptions.Contains((string)toggle.Tag);
+        }
         ShowCursorChoices();
     }
 
