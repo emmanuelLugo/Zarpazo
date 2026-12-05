@@ -10,7 +10,8 @@ namespace Zarpazo.Recording;
 /// <summary>
 /// The background behind the recording, kept as one text so the frame's style stays a few plain values:
 /// the key of one of <see cref="BeautifyBackground.All"/> ("violeta"), a colour or a gradient of the user's own
-/// ("custom:#RRGGBB:#RRGGBB:45", the same colour twice for a plain one) or a picture from the disk ("image:C:\fondos\mar.jpg").
+/// ("custom:#RRGGBB:#RRGGBB:45", the same colour twice for a plain one), a picture from the disk ("image:C:\fondos\mar.jpg")
+/// or one of the drawings of <see cref="FrameArt"/> ("art:estelas").
 /// </summary>
 internal static class FrameBackground
 {
@@ -29,14 +30,14 @@ internal static class FrameBackground
 
     public static string? ImagePath(string? key) => IsImage(key) ? key![ImagePrefix.Length..] : null;
 
-    /// <summary>The colours and slant of a built-in or custom background; false for a picture.</summary>
+    /// <summary>The colours and slant of a built-in or custom background; false for a picture or a drawing.</summary>
     public static bool TryColors(string? key, out Color from, out Color to, out int angle)
     {
         if (TryParseCustom(key, out from, out to, out angle))
         {
             return true;
         }
-        if (!IsImage(key))
+        if (!IsImage(key) && !FrameArt.IsArt(key))
         {
             BeautifyBackground built = BeautifyBackground.Find(key);
             (from, to, angle) = (built.From, built.To, DefaultAngle);
@@ -53,6 +54,10 @@ internal static class FrameBackground
         {
             return Custom(from, to, angle);
         }
+        if (FrameArt.IsArt(key))
+        {
+            return key!;
+        }
         if (IsImage(key))
         {
             return key!; // a missing file is drawn as the default, and comes back if the file does
@@ -60,9 +65,19 @@ internal static class FrameBackground
         return BeautifyBackground.Find(key).Key;
     }
 
-    /// <summary>The brush that paints the background. A picture that cannot be read is painted as the default background.</summary>
-    public static Brush ToBrush(string? key)
+    /// <summary>
+    /// The brush that paints the background. A picture that cannot be read is painted as the default background. The size is
+    /// that of the area to paint, which a drawing of <see cref="FrameArt"/> is made for.
+    /// </summary>
+    public static Brush ToBrush(string? key, int width = 1920, int height = 1080)
     {
+        if (FrameArt.IsArt(key))
+        {
+            var drawing = new ImageBrush(FrameArt.Draw(key!, width, height)) { Stretch = Stretch.UniformToFill };
+            drawing.Freeze();
+            return drawing;
+        }
+
         if (ImagePath(key) is { } path)
         {
             if (TryLoadImage(path) is { } picture)

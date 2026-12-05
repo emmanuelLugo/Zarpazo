@@ -1723,7 +1723,7 @@ public partial class VideoEditWindow : Window
         {
             Height = height,
             CornerRadius = new CornerRadius(6),
-            Background = FrameBackground.ToBrush(look.Background),
+            Background = FrameBackground.ToBrush(look.Background, 160, 120), // about the tile's shape, so the corners show
             Padding = new Thickness(room + 1, room, room + 1, room),
             Child = recording,
         };
@@ -1775,6 +1775,7 @@ public partial class VideoEditWindow : Window
         }
         FrameLookName.Text = name ?? "Personalizado";
         FrameBackgroundName.Text = Output.BeautifyBackground.All.FirstOrDefault(background => background.Key == _frame.Background)?.Name
+            ?? FrameArt.Name(_frame.Background)
             ?? (FrameBackground.IsImage(_frame.Background) ? "Imagen" : "Personalizado");
         ShowBackgroundSwatches();
         FrameResetButton.IsEnabled = _frame with { Enabled = false } != VideoFrameStyle.Default with { Enabled = false };
@@ -2110,10 +2111,11 @@ public partial class VideoEditWindow : Window
                 : layout.BarHeight > 0 ? RoundedBottom(width, height, radius / scaleX, radius / scaleY)
                 : new RectangleGeometry(new Rect(0, 0, width, height), radius / scaleX, radius / scaleY);
 
-            if (!Equals(BackdropFill.Tag, frame.Background))
+            (string, int, int) backdrop = (frame.Background, sceneWidth, sceneHeight);
+            if (!Equals(BackdropFill.Tag, backdrop))
             {
-                BackdropFill.Background = FrameBackground.ToBrush(frame.Background);
-                BackdropFill.Tag = frame.Background;
+                BackdropFill.Background = FrameBackground.ToBrush(frame.Background, sceneWidth, sceneHeight);
+                BackdropFill.Tag = backdrop;
             }
             ShadowCard.Margin = new Thickness(card.X, card.Y, 0, 0);
             ShadowCard.Width = card.Width;

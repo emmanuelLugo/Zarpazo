@@ -6,6 +6,9 @@ El flujo de publicación lee la sección de la versión que se etiqueta (`## [0.
 
 ## [Sin publicar]
 
+### Añadido
+- Editor de video, panel Marco: estilos «Estelas» y «Rasgadura», fondos propios de Zarpazo dibujados al tamaño del video.
+
 ### Cambiado
 - El clic izquierdo en el icono de la bandeja captura, igual que «Capturar» en el menú (durante una grabación, la detiene). El clic derecho sigue abriendo el menú.
 

@@ -114,6 +114,38 @@ public sealed class FrameBackgroundTests
         }
     }
 
+    [Theory]
+    [InlineData(FrameArt.Streaks, 320, 180)]
+    [InlineData(FrameArt.Streaks, 180, 320)]
+    [InlineData(FrameArt.Tears, 320, 180)]
+    [InlineData(FrameArt.Tears, 180, 320)]
+    public void A_drawing_is_kept_and_has_its_claws_in_the_corner_whatever_the_shape(string key, int width, int height)
+    {
+        Assert.Equal(key, FrameBackground.Tidy(key));
+        Assert.False(FrameBackground.TryColors(key, out _, out _, out _));
+
+        VideoFrameStyle style = (VideoFrameStyle.Default with { Enabled = true, Background = key, Shadow = 0 }).Tidied();
+        FrameLayout layout = FrameLayout.For(style, width, height);
+        byte[] backdrop = FrameBackdrop.Render(style, layout);
+
+        // Strong orange to pink (red far over blue) in the top right quarter: neither background has it elsewhere than the claws and trails.
+        bool claw = false;
+        for (int y = 0; y < layout.Height / 2; y++)
+        {
+            for (int x = layout.Width / 2; x < layout.Width; x++)
+            {
+                int at = (y * layout.Width + x) * 4;
+                claw |= backdrop[at + 2] > 220 && backdrop[at + 2] - backdrop[at] > 90;
+            }
+        }
+        Assert.True(claw);
+        Assert.Equal(backdrop, FrameBackdrop.Render(style, layout)); // the preview and the saved video draw the same one
+    }
+
+    [Fact]
+    public void An_unknown_drawing_gives_the_default_background() =>
+        Assert.Equal(Zarpazo.Output.BeautifyBackground.Default.Key, FrameBackground.Tidy("art:no-existe"));
+
     [Fact]
     public void Every_look_to_start_from_has_a_name_and_values_in_range()
     {

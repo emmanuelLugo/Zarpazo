@@ -71,6 +71,8 @@ internal sealed record VideoFrameStyle(bool Enabled, string Background, double P
         ("Redondo", "Esquinas muy redondeadas sobre un degradado cálido", new(false, "coral", 0.09, 0.035, 0.5)),
         ("Neón", "Degradado vivo de rosa a azul, con borde y mucha sombra", new(false, FrameBackground.Custom(System.Windows.Media.Color.FromRgb(0xFF, 0x2E, 0xA6), System.Windows.Media.Color.FromRgb(0x3A, 0x3D, 0xFF), 45), 0.07, 0.020, 0.85) { BorderWidth = 0.003 }),
         ("Mínimo", "Casi sin margen ni sombra", new(false, "gris", 0.025, 0.006, 0.2)),
+        ("Estelas", "Zarpazos y estelas de colores sobre violeta oscuro", new(false, FrameArt.Streaks, 0.13, 0.018, 0.7) { Bar = WindowBar.Mac }),
+        ("Rasgadura", "Zarpazos que rasgan un fondo claro con curvas de nivel", new(false, FrameArt.Tears, 0.13, 0.018, 0.4) { Bar = WindowBar.Mac, LightBar = true }),
     ];
 
     /// <summary>

@@ -165,7 +165,7 @@ internal static class FrameBackdrop
         {
             Width = width,
             Height = height,
-            Background = FrameBackground.ToBrush(style.Background),
+            Background = FrameBackground.ToBrush(style.Background, width, height),
             ClipToBounds = true,
         };
 
