@@ -20,6 +20,20 @@ public sealed class EditTimelineTests
     }
 
     [Fact]
+    public void The_nearest_of_some_moments_of_the_original_is_found_among_those_still_in_the_edit()
+    {
+        EditTimeline timeline = Ten();
+        timeline.Split(4);
+        timeline.Split(6);
+        timeline.Delete(1); // the original from 4 to 6 is gone
+
+        Assert.Equal(6, timeline.Nearest([1, 5, 8], 5)); // 8 of the original plays at 6; 5 was cut out
+        Assert.Equal(1, timeline.Nearest([1, 8], 2));
+        Assert.Null(timeline.Nearest([5], 0));
+        Assert.Null(timeline.Nearest([], 0));
+    }
+
+    [Fact]
     public void Splitting_cuts_the_piece_in_two_without_losing_anything()
     {
         EditTimeline timeline = Ten();

@@ -114,6 +114,13 @@ internal sealed class EditTimeline
     public double ToTimeline(int index, double sourceTime) =>
         StartOf(index) + _segments[index].ToPlay(sourceTime);
 
+    /// <summary>Where in the edited video, nearest to a moment of it, one of these moments of the original plays; null if all were cut out.</summary>
+    public double? Nearest(IEnumerable<double> sourceTimes, double time) => sourceTimes
+        .SelectMany(source => Enumerable.Range(0, _segments.Length)
+            .Where(i => source >= _segments[i].Start && source < _segments[i].End)
+            .Select(i => (double?)ToTimeline(i, source)))
+        .MinBy(found => Math.Abs(found!.Value - time));
+
     /// <summary>Whether the piece playing at a moment can be cut there: both halves would be long enough.</summary>
     public bool CanSplit(double time)
     {

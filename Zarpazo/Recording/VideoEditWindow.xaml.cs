@@ -609,6 +609,7 @@ public partial class VideoEditWindow : Window
             }
         }
         _timer.Stop();
+        _sample = null; // stopped by hand or by an edit: the playhead stays where it is
         Player.IsMuted = false;
         Player.SpeedRatio = 1;
         PlayIcon.Data = (Geometry)FindResource("PlayGlyph");
@@ -655,6 +656,11 @@ public partial class VideoEditWindow : Window
         {
             if (_playIndex + 1 >= pieces.Count)
             {
+                if (_sample is { } over)
+                {
+                    EndClickSample(over.Back);
+                    return;
+                }
                 StopPlayback();
                 SetPlayhead(_timeline.Duration, show: false);
                 return;
@@ -683,6 +689,10 @@ public partial class VideoEditWindow : Window
         View.Playhead = Lane.Playhead = OverlayLane.Playhead = _playhead;
         UpdatePositionText();
         EnsurePlayheadVisible();
+        if (_sample is { } sample && _playhead >= sample.Until)
+        {
+            EndClickSample(sample.Back);
+        }
     }
 
     private const double PlayerVolume = 0.5; // the player's usual one
@@ -690,7 +700,7 @@ public partial class VideoEditWindow : Window
     // A piece plays at its speed and volume, and without sound when muted. (Whether the preview keeps the pitch at another speed is up to Windows' player; the saved video does.)
     private void ApplyPieceSound(VideoSegment piece)
     {
-        Player.IsMuted = piece.Muted;
+        Player.IsMuted = piece.Muted || _sample != null;
         // The player's own full volume is 1 and it plays at half: louder than twice cannot be heard until the video is saved.
         Player.Volume = Math.Min(1, PlayerVolume * piece.Gain);
         Player.SpeedRatio = piece.Rate;
@@ -3155,6 +3165,7 @@ public partial class VideoEditWindow : Window
             return;
         }
 
+        CursorStyle before = _cursor;
         CursorShape shape = CursorShapes.Children.OfType<RadioButton>().FirstOrDefault(tile => tile.IsChecked == true)?.Tag as CursorShape? ?? _cursor.Shape;
         ChangeLook(Look with { Cursor = new CursorStyle(
             CursorBox.IsChecked == true,
@@ -3178,6 +3189,47 @@ public partial class VideoEditWindow : Window
         {
             ShowCursorValues();
         }
+
+        // A click effect just chosen is only seen at a click: play one.
+        if (_cursor.Click != before.Click && _cursor.Click != ClickEffect.None || _cursor.Bounce && !before.Bounce || _cursor.Focus && !before.Focus)
+        {
+            PlayClickSample();
+        }
+    }
+
+    private const double SampleLead = 0.4, SampleTail = 1; // seconds of the edit played before and after the click
+
+    // While a click is being shown: where the playhead goes back to, and where the showing ends.
+    private (double Back, double Until)? _sample;
+
+    // Plays the moment around the click nearest the playhead, without sound, and goes back. A video already playing is left alone.
+    private void PlayClickSample()
+    {
+        if (!CanEdit || _track == null || _playing && _sample == null)
+        {
+            return;
+        }
+
+        double back = _sample?.Back ?? _playhead; // one choice after another still goes back to where the first began
+        IEnumerable<double> clicks = _track.Clicks
+            .Where(click => CursorLayer.Shown(click.X / (double)_track.Width, click.Y / (double)_track.Height, OutputArea()) is { } at && CropArea.Shows(at.X, at.Y))
+            .Select(click => click.TimeMs / 1000.0);
+        if (_timeline!.Nearest(clicks, back) is not { } found)
+        {
+            return;
+        }
+
+        StopPlayback();
+        SetPlayhead(found - SampleLead, show: false);
+        _sample = (back, found + SampleTail);
+        StartPlayback();
+    }
+
+    private void EndClickSample(double back)
+    {
+        StopPlayback();
+        SetPlayhead(back);
+        EnsurePlayheadVisible();
     }
 
     private void OnCursorReset(object sender, RoutedEventArgs e)

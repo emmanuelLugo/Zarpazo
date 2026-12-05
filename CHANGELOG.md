@@ -8,6 +8,7 @@ El flujo de publicación lee la sección de la versión que se etiqueta (`## [0.
 
 ### Añadido
 - Editor de video, panel Marco: estilos «Estelas» y «Rasgadura», fondos propios de Zarpazo dibujados al tamaño del video.
+- Editor de video, panel Cursor: al elegir un efecto de clic (o activar «Rebote» o «Foco») se reproduce sin sonido el clic más cercano, y el cabezal vuelve a donde estaba.
 
 ### Cambiado
 - Editor de video, panel Cursor más ordenado: las dos filas de colores tienen nombre, los efectos de clic caben en una fila, el borde se ajusta desde el botón junto a «Tamaño» y el halo va aparte. La barra de desplazamiento de los paneles es más fina y solo se ve con el ratón encima.

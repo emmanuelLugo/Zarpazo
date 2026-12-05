@@ -784,6 +784,35 @@ public sealed class VideoEditWindowTests : IClassFixture<SampleVideos>, IDisposa
     }
 
     [NeedsGpuFact]
+    public void Choosing_a_click_effect_plays_the_nearest_click_and_goes_back()
+    {
+        string video = WithTrack(pointerInPicture: false);
+        new CursorTrack(320, 180, [new CursorSample(0, 40, 60)], [new CursorClick(1500, 1500, 40, 60, ClickButton.Left)], PointerInPicture: false).Save(video);
+        Sta.Run(() =>
+        {
+            var window = new VideoEditWindow(video);
+            window.Show();
+            try
+            {
+                Assert.True(Pump(() => window.Timeline != null), "the video should open");
+                string before = window.PositionText.Text;
+                object idle = window.PlayButton.ToolTip;
+
+                ((System.Windows.Controls.RadioButton)window.CursorClicks.Children[(int)ClickEffect.Sparks]).IsChecked = true;
+
+                Assert.NotEqual(idle, window.PlayButton.ToolTip); // playing
+                Assert.NotEqual(before, window.PositionText.Text);
+                Assert.True(Pump(() => Equals(window.PlayButton.ToolTip, idle), 8000), "the sample should end by itself");
+                Assert.Equal(before, window.PositionText.Text);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    [NeedsGpuFact]
     public void A_video_with_the_pointer_painted_in_offers_no_other_and_says_why()
     {
         string video = WithTrack(pointerInPicture: true);
