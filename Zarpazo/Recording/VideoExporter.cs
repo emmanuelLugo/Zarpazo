@@ -31,13 +31,14 @@ internal static class VideoExporter
     /// <param name="overlays">The blurs, texts and arrows drawn over the video.</param>
     /// <param name="connectZooms">Whether zooms close to each other are joined (see <see cref="ZoomCamera"/>).</param>
     /// <param name="output">The size, quality and frame rate to write; anything but the default makes the video be drawn again.</param>
+    /// <param name="hideKeys">Leaves out the shortcuts recorded in <paramref name="track"/>, which are otherwise drawn.</param>
     /// <param name="aspect">The video's shape; another than the cropped picture's puts it on the frame's background, which shows
     /// even when no frame was chosen (see <see cref="VideoFrameStyle.ForScene"/>).</param>
     public static async Task ExportAsync(string source, string target, IReadOnlyList<VideoSegment> segments, IReadOnlyList<ZoomRegion> zooms,
         double sourceDuration, VideoFrameStyle? frame, IProgress<double>? progress = null, CursorTrack? track = null, CursorStyle? cursor = null,
         VideoCrop crop = default, ZoomMotion motion = ZoomMotion.Smooth, IReadOnlyList<VideoOverlay>? overlays = null, bool connectZooms = true,
         VideoExportOptions? output = null, VideoAspect aspect = VideoAspect.Original, bool followPointer = false, bool motionBlur = false,
-        VideoFades fades = default, CancellationToken cancel = default)
+        VideoFades fades = default, bool hideKeys = false, CancellationToken cancel = default)
     {
         output ??= VideoExportOptions.Default;
         bool framed = frame is { Enabled: true };
@@ -65,10 +66,11 @@ internal static class VideoExporter
         var camera = new ZoomCamera(segments, zooms, motion, connectZooms, followPointer ? track?.InScene(area, layout) : null);
         CursorLayer? pointer = CursorLayer.For(track, cursor, segments, area);
         OverlayLayer? drawn = OverlayLayer.For(overlays, segments, area);
+        KeyLayer? keys = KeyLayer.For(track, hideKeys, segments);
         bool cropped = area is { IsWhole: false };
         // Windows' editing engine cannot change speed either, nor raise the volume without crackle.
         bool resounded = segments.Any(segment => segment.IsRetimed || segment.Gain != 1);
-        if (camera.IsEmpty && !framed && pointer == null && drawn == null && !cropped && !resounded && !letterboxed && output.IsDefault && fades.IsNone
+        if (camera.IsEmpty && !framed && pointer == null && keys == null && drawn == null && !cropped && !resounded && !letterboxed && output.IsDefault && fades.IsNone
             && segments.Count <= MaxJoinedPieces)
         {
             await ExportAsync(source, target, segments, progress, cancel);
@@ -78,7 +80,7 @@ internal static class VideoExporter
         bool whole = segments.Count == 1 && segments[0].Start <= 0 && segments[0].End >= sourceDuration - 0.001 && !segments[0].Muted && !resounded
             && fades.IsNone; // the fades change the sound too, which only the pieces' way writes again
         await ZoomRenderer.RenderAsync(source, target, camera, frame, progress, pointer, crop, whole ? null : new PlayClock(segments), drawn,
-            output, aspect, motionBlur, fades, cancel);
+            output, aspect, motionBlur, fades, keys, cancel);
     }
 
     /// <summary>Writes <paramref name="target"/> with the <paramref name="segments"/> of <paramref name="source"/> one after the other.</summary>

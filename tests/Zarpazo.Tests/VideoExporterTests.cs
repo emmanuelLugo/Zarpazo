@@ -33,6 +33,37 @@ public sealed class VideoExporterTests : IClassFixture<SampleVideos>, IDisposabl
     private static async Task<MediaClip> OpenAsync(string path) =>
         await MediaClip.CreateFromFileAsync(await StorageFile.GetFileFromPathAsync(path));
 
+    [Fact]
+    public async Task The_shortcuts_pressed_are_drawn_at_the_bottom_of_the_saved_video()
+    {
+        string source = Path.Combine(_folder, "pressed.mp4");
+        File.Copy(_samples.Silent, source);
+        var track = new CursorTrack(320, 180, [], [], Keys: [new KeyPress(0, "Ctrl+C")]);
+        string with = Path.Combine(_folder, "with.mp4"), without = Path.Combine(_folder, "without.mp4");
+
+        await VideoExporter.ExportAsync(source, with, new[] { Part(0, 1) }, [], 3, frame: null, track: track);
+        await VideoExporter.ExportAsync(source, without, new[] { Part(0, 1) }, [], 3, frame: null, track: track, hideKeys: true);
+
+        // The middle of the panel, near the bottom, against the same place of the video saved without it.
+        Assert.True(Difference(with, without, 160, 150) > 40, "the keys should be there");
+        Assert.True(Difference(with, without, 160, 20) < 12, "and nowhere near the top");
+    }
+
+    // The largest difference between the first pictures of two 320 x 180 videos in a few pixels around a point.
+    private static int Difference(string first, string second, int x, int y)
+    {
+        static byte[] Picture(string path)
+        {
+            using var reader = new VideoFrameReader(path, 320, 180);
+            var picture = new byte[320 * 180 * 4];
+            Assert.True(reader.TryRead(picture, out _));
+            return picture;
+        }
+
+        byte[] a = Picture(first), b = Picture(second);
+        return Enumerable.Range(-12, 25).Max(offset => Math.Abs(a[(y * 320 + x + offset) * 4 + 1] - b[(y * 320 + x + offset) * 4 + 1]));
+    }
+
     // How bright the first picture of a video is: the samples get brighter every frame, so this says where in the original it came from.
     private static async Task<int> FirstPictureBrightnessAsync(string path) => await BrightnessAsync(path, 0);
 

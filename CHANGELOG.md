@@ -12,6 +12,7 @@ El flujo de publicación lee la sección de la versión que se etiqueta (`## [0.
 
 ### Cambiado
 - Grabación con «mostrar atajos»: cada tecla se dibuja como una tecla de teclado, Enter lleva su flecha y un atajo repetido se cuenta (×2, ×3) en lugar de escribirse varias veces.
+- En video, los atajos se dibujan al guardar y no al grabar: quedan abajo con su tamaño aunque haya zoom o recorte, y se pueden quitar en el editor (panel Cursor > «Mostrar atajos de teclado»).
 - Editor de video, panel Cursor más ordenado: las dos filas de colores tienen nombre, los efectos de clic caben en una fila, el borde se ajusta desde el botón junto a «Tamaño» y el halo va aparte. La barra de desplazamiento de los paneles es más fina y solo se ve con el ratón encima.
 - El clic izquierdo en el icono de la bandeja captura, igual que «Capturar» en el menú (durante una grabación, la detiene). El clic derecho sigue abriendo el menú.
 

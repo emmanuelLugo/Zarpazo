@@ -334,6 +334,43 @@ public sealed class VideoEditWindowTests : IClassFixture<SampleVideos>, IDisposa
     }
 
     [Fact]
+    public void The_shortcuts_recorded_with_a_video_are_drawn_on_it_and_can_be_taken_out()
+    {
+        string copy = Path.Combine(_folder, "keys.mp4");
+        File.Copy(_samples.Silent, copy);
+        new CursorTrack(320, 180, [], [], Keys: [new KeyPress(0, "Ctrl+C")]).Save(copy); // pointer already in the pictures
+
+        Sta.Run(() =>
+        {
+            var window = new VideoEditWindow(copy);
+            window.Show();
+            try
+            {
+                Assert.True(Pump(() => window.Timeline != null), "the video should open");
+                Assert.True(Pump(() => window.KeysImage.Visibility == Visibility.Visible), "the keys show on the preview");
+                Assert.True(window.NeedsRendering, "the keys alone make a different video");
+                Assert.Equal(Visibility.Visible, window.KeysBox.Visibility);
+                Assert.True(window.KeysBox.IsChecked);
+
+                window.Timeline!.SetKeysHidden(true);
+                Pump(() => false, 100);
+                Assert.False(window.KeysBox.IsChecked);
+                Assert.Equal(Visibility.Collapsed, window.KeysImage.Visibility);
+                Assert.False(window.NeedsRendering);
+                Assert.True(VideoProject.FromJson(window.CurrentProject!.ToJson())!.KeysHidden);
+
+                window.Timeline.Undo();
+                Pump(() => false, 100);
+                Assert.True(window.KeysBox.IsChecked);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    [Fact]
     public void A_fade_chosen_in_the_export_panel_belongs_to_the_edit()
     {
         Sta.Run(() =>

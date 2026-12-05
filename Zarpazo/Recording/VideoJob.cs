@@ -18,7 +18,6 @@ internal sealed class VideoJob : RecordingJob
     private readonly RecordingClock _clock = new();
     private Mp4Writer? _writer;
     private RegionGrabber? _grabber;
-    private FrameInputState? _input;
     private CursorRecorder? _cursor;
     private readonly CaptureStats _stats = new();
     private string? _folder;
@@ -108,13 +107,10 @@ internal sealed class VideoJob : RecordingJob
         Warning = problems.Count > 0 ? string.Join(" ", problems) : null;
 
         _writer = new Mp4Writer(_path, width, height, _quality.VideoFramesPerSecond, withAudio: inputs.Count > 0, _quality.BitsPerPixelPerFrame);
-        // The effects and the pointer's record read the mouse together, so neither misses a quick click the other saw.
-        _input = new FrameInputState(new WindowsInputState());
-        // The pointer is left out of the pictures, and with it its halo and click rings: the editor draws its own from the
-        // pointer's record, smoothed and in the style chosen there. Only the shortcuts pressed are painted in.
-        RecordingOptions painted = _options with { HighlightCursor = false, CursorScale = 1 };
-        _grabber = new RegionGrabber(_region, width, height, RecordingEffects.FromOptions(painted, _input), drawPointer: false);
-        _cursor = new CursorRecorder(_input, _region, width, height);
+        // The pictures are left clean, without pointer, halo, click rings or shortcuts: the editor draws its own from the
+        // record, in the style chosen there.
+        _grabber = new RegionGrabber(_region, width, height, drawPointer: false);
+        _cursor = new CursorRecorder(new WindowsInputState(), _region, width, height, keys: _options.ShowKeys);
         _pointerScale = width / (double)_region.Width * WindowNative.ScreenScale(_region);
         if (inputs.Count > 0)
         {
@@ -257,7 +253,6 @@ internal sealed class VideoJob : RecordingJob
 
             // The array goes into the encoder's queue and comes back for reuse once it has been encoded.
             byte[] pixels = _writer!.RentPicture();
-            _input!.Refresh();
             long grabStart = Stopwatch.GetTimestamp();
             grabber.Grab(pixels, now);
             double grabMs = Stopwatch.GetElapsedTime(grabStart).TotalMilliseconds;

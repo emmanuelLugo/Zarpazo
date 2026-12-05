@@ -36,6 +36,9 @@ internal sealed class VideoProject
 
     public bool FadeOut { get; set; }
 
+    /// <summary>The shortcuts recorded with the video are left out of it.</summary>
+    public bool KeysHidden { get; set; }
+
     public VideoLook? Look { get; set; }
 
     public sealed record SegmentData(double Start, double End, bool Muted, double Speed, double Volume = 1);
@@ -60,6 +63,7 @@ internal sealed class VideoProject
         Aspect = (int)timeline.Aspect,
         FadeIn = timeline.Fades.In,
         FadeOut = timeline.Fades.Out,
+        KeysHidden = timeline.KeysHidden,
         Look = look,
     };
 

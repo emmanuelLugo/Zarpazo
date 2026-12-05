@@ -191,6 +191,18 @@ public sealed class RecordingEffectsTests
         Assert.Equal([("Enter", 1)], keys.Current);
     }
 
+    [Fact]
+    public void What_shows_at_a_moment_is_worked_out_from_the_presses_alone()
+    {
+        KeyPress[] presses = [new(1000, "Ctrl+C"), new(1500, "Enter"), new(2500, "Enter"), new(9000, "F5")];
+
+        Assert.Empty(KeyTracker.Shown(presses, 999)); // nothing before it is pressed
+        Assert.Equal([("Ctrl+C", 1), ("Enter", 1)], KeyTracker.Shown(presses, 2000));
+        Assert.Equal([("Enter", 2)], KeyTracker.Shown(presses, 3000)); // the copy has had its time
+        Assert.Empty(KeyTracker.Shown(presses, 5000));
+        Assert.Equal([("F5", 1)], KeyTracker.Shown(presses, 9000));
+    }
+
     [Theory]
     [InlineData("Enter", new[] { "Enter" })]
     [InlineData("Ctrl+Mayús+C", new[] { "Ctrl", "Mayús", "C" })]

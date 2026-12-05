@@ -514,7 +514,7 @@
 
                         <Border Style="{StaticResource DividerH}" Margin="0,8" />
                         <CheckBox x:Name="RecordKeysBox" Style="{StaticResource SwitchRow}" AutomationProperties.Name="Mostrar atajos de teclado" Click="OnRecordKeys"
-                                  ToolTip="Muestra Ctrl+C, Alt+Tab, Enter, F5… Nunca muestra las letras que escribes, para que una contraseña no quede a la vista">
+                                  ToolTip="Muestra Ctrl+C, Alt+Tab, Enter, F5… Nunca muestra las letras que escribes, para que una contraseña no quede a la vista. En un video se pueden ocultar después, en el editor">
                             <StackPanel Orientation="Horizontal">
                                 <Path Style="{StaticResource Icon}" Data="M1.5,4 H14.5 V12 H1.5 Z M4,6.5 H4.1 M7,6.5 H7.1 M9.9,6.5 H10 M12,6.5 H12.1 M5,9.5 H11" />
                                 <TextBlock Text="Mostrar atajos de teclado" Margin="10,0,0,0" VerticalAlignment="Center" />

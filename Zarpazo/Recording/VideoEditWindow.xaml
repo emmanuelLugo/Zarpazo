@@ -926,6 +926,9 @@
                             </Grid>
                             <TextBlock x:Name="CursorNote" Foreground="{DynamicResource TextSecondary}" FontSize="12" TextWrapping="Wrap"
                                        Margin="0,8,0,0" Visibility="Collapsed" />
+                            <!-- Apart from the pointer's options, and above them to be seen: it works with the pointer switched off. -->
+                            <CheckBox x:Name="KeysBox" Content="Mostrar atajos de teclado" Style="{StaticResource QuietRow}" Margin="0,0,0,12" Click="OnKeysChanged"
+                                      Visibility="Collapsed" ToolTip="Los atajos que pulsaste al grabar, como teclas abajo del video. Quítalos si no quieres que salgan" />
                             <StackPanel x:Name="CursorOptions">
                                 <Grid>
                                     <TextBlock Text="Estilo" Style="{StaticResource GroupName}" />
@@ -1334,6 +1337,8 @@
                                     <Path x:Name="PointerFill" />
                                 </Canvas>
                             </Canvas>
+                            <!-- The shortcuts the saved video will have, at its bottom whatever the camera shows. -->
+                            <Image x:Name="KeysImage" VerticalAlignment="Bottom" Stretch="Fill" IsHitTestVisible="False" Visibility="Collapsed" />
                             <!-- While the crop panel is open: the whole recording, dimmed outside what is kept, with a rectangle
                                  whose sides, corners and middle can be dragged. -->
                             <Canvas x:Name="CropLayer" Visibility="Collapsed" IsHitTestVisible="False">

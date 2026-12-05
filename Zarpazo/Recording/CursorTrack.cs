@@ -15,8 +15,11 @@ namespace Zarpazo.Recording;
 /// <param name="PointerScale">How many pixels of the video the pointer on screen measured per pixel of its picture: the
 /// video's size over the area's, times the screen's scaling (a 150 % screen has a pointer 1.5 times as big).</param>
 /// <param name="Kinds">Which pointer showed, each time it changed, oldest first; null in recordings made before it was kept.</param>
+/// <param name="Keys">The shortcuts pressed, oldest first, for the editor to draw; null when the recording was not asked to show
+/// them, or was made when they were painted into the pictures.</param>
 internal sealed record CursorTrack(int Width, int Height, IReadOnlyList<CursorSample> Moves, IReadOnlyList<CursorClick> Clicks,
-    bool PointerInPicture = true, double PointerScale = 1, IReadOnlyList<CursorKindChange>? Kinds = null)
+    bool PointerInPicture = true, double PointerScale = 1, IReadOnlyList<CursorKindChange>? Kinds = null,
+    IReadOnlyList<KeyPress>? Keys = null)
 {
     public const string Extension = ".cursor.json";
 
@@ -41,7 +44,9 @@ internal sealed record CursorTrack(int Width, int Height, IReadOnlyList<CursorSa
             }
 
             CursorTrack? track = JsonSerializer.Deserialize<CursorTrack>(File.ReadAllText(path), JsonOptions);
-            return track is { Width: > 0, Height: > 0, Moves: not null, Clicks: not null } ? track : null;
+            return track is { Width: > 0, Height: > 0, Moves: not null, Clicks: not null }
+                ? track with { Keys = track.Keys?.Where(key => key?.Label is { Length: > 0 }).OrderBy(key => key.TimeMs).ToList() }
+                : null;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {

@@ -2,7 +2,7 @@ using System.Drawing;
 
 namespace Zarpazo.Recording;
 
-/// <summary>Writes down where the pointer goes and where it clicks while a video records, for the zoom of the editor.</summary>
+/// <summary>Writes down where the pointer goes, where it clicks and, if asked, the shortcuts pressed while a video records, for the editor.</summary>
 internal sealed class CursorRecorder
 {
     private static readonly (int Key, ClickButton Button)[] Buttons =
@@ -19,12 +19,15 @@ internal sealed class CursorRecorder
     private readonly List<CursorSample> _moves = [];
     private readonly List<CursorClick> _clicks = [];
     private readonly List<CursorKindChange> _kinds = [];
+    private readonly KeyTracker? _keys;
     private readonly int?[] _heldClick = new int?[Buttons.Length]; // the click each button is holding down, as an index into _clicks
 
     /// <param name="region">The part of the screen being recorded, in physical pixels.</param>
     /// <param name="width">The size of the video, which can be smaller than the area.</param>
-    public CursorRecorder(IInputState input, Rectangle region, int width, int height)
+    /// <param name="keys">The shortcuts pressed are kept too (never the letters typed).</param>
+    public CursorRecorder(IInputState input, Rectangle region, int width, int height, bool keys = false)
     {
+        _keys = keys ? new KeyTracker(input) : null;
         _input = input;
         _region = region;
         _width = width;
@@ -34,6 +37,7 @@ internal sealed class CursorRecorder
     /// <summary>Looks at the mouse once; call it for every picture, with the picture's time.</summary>
     public void Update(long timeMs)
     {
+        _keys?.Update(timeMs);
         Point screen = _input.CursorPosition;
         int x = (int)Math.Round((screen.X - _region.X) * (double)_width / _region.Width);
         int y = (int)Math.Round((screen.Y - _region.Y) * (double)_height / _region.Height);
@@ -79,6 +83,6 @@ internal sealed class CursorRecorder
                 clicks[index] = clicks[index] with { EndMs = Math.Max(clicks[index].TimeMs, endMs) };
             }
         }
-        return new CursorTrack(_width, _height, _moves.ToList(), clicks, Kinds: _kinds.ToList());
+        return new CursorTrack(_width, _height, _moves.ToList(), clicks, Kinds: _kinds.ToList(), Keys: _keys?.Presses.ToList());
     }
 }

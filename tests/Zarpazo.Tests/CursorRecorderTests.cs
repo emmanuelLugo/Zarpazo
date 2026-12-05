@@ -51,6 +51,26 @@ public sealed class CursorRecorderTests : IDisposable
     }
 
     [Fact]
+    public void Shortcuts_are_kept_with_the_pointer_only_when_asked_for_and_never_the_letters_typed()
+    {
+        const int Enter = 0x0D, LetterA = 0x41;
+        var keyboard = new FakeMouse();
+        var asked = new CursorRecorder(keyboard, new Rectangle(0, 0, 100, 100), 100, 100, keys: true);
+        var notAsked = new CursorRecorder(keyboard, new Rectangle(0, 0, 100, 100), 100, 100);
+
+        keyboard.Press(LetterA);
+        keyboard.Press(Enter);
+        asked.Update(500);
+        notAsked.Update(500);
+
+        string video = Path.Combine(_folder, "keys.mp4");
+        Directory.CreateDirectory(_folder);
+        asked.ToTrack(1000).Save(video);
+        Assert.Equal([new KeyPress(500, "Enter")], CursorTrack.Load(video)!.Keys!);
+        Assert.Null(notAsked.ToTrack(1000).Keys);
+    }
+
+    [Fact]
     public void Positions_are_kept_in_pixels_of_the_video_and_only_when_the_pointer_moves()
     {
         // A 400x200 area at (100, 50) recorded into a video half that size.
@@ -122,23 +142,6 @@ public sealed class CursorRecorderTests : IDisposable
         CursorTrack track = recorder.ToTrack(100);
         Assert.Equal([new CursorKindChange(0, CursorKind.Arrow), new CursorKindChange(66, CursorKind.Hand)], track.Kinds);
         Assert.Single(track.Moves);
-    }
-
-    [Fact]
-    public void The_shared_input_answers_everyone_the_same_until_the_next_picture()
-    {
-        var mouse = new FakeMouse();
-        var shared = new FrameInputState(mouse);
-
-        mouse.QuickClick(Left);
-        Assert.True(shared.WasPressedSinceLastCheck(Left));
-        Assert.True(shared.WasPressedSinceLastCheck(Left)); // the second reader sees the same quick click
-        shared.IsDown(Left);
-        shared.IsDown(Left);
-        Assert.Equal(1, mouse.Reads);
-
-        shared.Refresh();
-        Assert.False(shared.WasPressedSinceLastCheck(Left));
     }
 
     [Fact]

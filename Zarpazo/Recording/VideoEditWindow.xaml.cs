@@ -55,6 +55,8 @@ public partial class VideoEditWindow : Window
     private CursorStyle _cursor;
     private CursorMotion? _motion; // the drawn pointer's path; null when this video has none to draw
     private bool _showingCursor;
+    private bool _shownKeysHidden;
+    private string _drawnKeys = ""; // what the picture of the keys shows
     private ZoomStyle _zoomStyle;
     private readonly VideoProject? _project; // the saved edit this window carried on from
     private VideoExportOptions _export = VideoExportOptions.Default;
@@ -234,7 +236,7 @@ public partial class VideoEditWindow : Window
             {
                 // Carrying on from a saved edit: it is where this one starts, with its own look.
                 _timeline.Load(_project.ToSegments(), _project.ToZooms(), _project.ToCrop(), _project.ToOverlays(), Look, _project.ToAspect(),
-                    _project.ToFades());
+                    _project.ToFades(), _project.KeysHidden);
             }
             else
             {
@@ -260,6 +262,7 @@ public partial class VideoEditWindow : Window
             _shownAspect = _timeline.Aspect;
             ShowAspect();
             ShowFades();
+            ShowKeysChoice();
             ApplyFrame();
             View.SelectedIndex = 0;
             SetPlayhead(0);
@@ -385,6 +388,11 @@ public partial class VideoEditWindow : Window
         if (_timeline.Fades != _shownFades)
         {
             ShowFades();
+        }
+        if (_timeline.KeysHidden != _shownKeysHidden)
+        {
+            ShowKeysChoice();
+            ApplyZoomPreview();
         }
         if (overlaysChanged)
         {
@@ -1195,7 +1203,7 @@ public partial class VideoEditWindow : Window
     // or a crop. Otherwise the finished video is the recording itself.
     internal bool NeedsRendering => _timeline != null
         && (_timeline.IsEdited || _timeline.Zooms.Count > 0 || _timeline.Overlays.Count > 0 || _frame.Enabled || !_timeline.Crop.IsNone || !_export.IsDefault || Letterboxed || !_timeline.Fades.IsNone
-            || CursorLayer.For(_track, _cursor, _timeline.Segments) != null);
+            || CursorLayer.For(_track, _cursor, _timeline.Segments) != null || DrawsKeys);
 
     // The video is another shape than its picture, so the picture goes on a background.
     private bool Letterboxed => _timeline != null && OutputArea() is { } area && _timeline.Aspect.IsLetterboxed(area.Width, area.Height);
@@ -1203,7 +1211,7 @@ public partial class VideoEditWindow : Window
     // Every choice that changes the finished video: when it is the same as last time, the video already made is used again.
     private string Recipe => _timeline == null ? "" : string.Join("|",
         string.Join(";", _timeline.Segments), string.Join(";", _timeline.Zooms), _frame, CursorLayer.For(_track, _cursor, _timeline.Segments) != null ? _cursor : "",
-        _timeline.Crop, _timeline.Zooms.Count > 0 ? $"{_zoomStyle.Motion}{_zoomStyle.Connect}{_zoomStyle.Follow && _track != null}" : "", _zoomStyle.Blur, string.Join(";", _timeline.Overlays), _export, _timeline.Aspect, _timeline.Fades);
+        _timeline.Crop, _timeline.Zooms.Count > 0 ? $"{_zoomStyle.Motion}{_zoomStyle.Connect}{_zoomStyle.Follow && _track != null}" : "", _zoomStyle.Blur, string.Join(";", _timeline.Overlays), _export, _timeline.Aspect, _timeline.Fades, DrawsKeys);
 
     private void SetBusy(bool busy)
     {
@@ -1258,7 +1266,7 @@ public partial class VideoEditWindow : Window
                 {
                     await VideoExporter.ExportAsync(_source, target, _timeline.Segments, _timeline.Zooms, _timeline.SourceDuration, _frame, progress,
                         _track, _cursor, _timeline.Crop, _zoomStyle.Motion, _timeline.Overlays, _zoomStyle.Connect, _export, _timeline.Aspect,
-                        _zoomStyle.Follow, _zoomStyle.Blur, _timeline.Fades, making.Token);
+                        _zoomStyle.Follow, _zoomStyle.Blur, _timeline.Fades, _timeline.KeysHidden, making.Token);
                 }
                 else
                 {
@@ -1402,7 +1410,7 @@ public partial class VideoEditWindow : Window
     // draws, the playhead is carried on from the last reading by the time that has passed.
     private void OnRendering(object? sender, EventArgs e)
     {
-        if (_playing && (_previewCamera is { IsEmpty: false } || _motion != null || _timeline?.Overlays.Count > 0 || _timeline?.Fades.IsNone == false))
+        if (_playing && (_previewCamera is { IsEmpty: false } || _motion != null || DrawsKeys || _timeline?.Overlays.Count > 0 || _timeline?.Fades.IsNone == false))
         {
             double since = Math.Min(0.1, Stopwatch.GetElapsedTime(_playheadStamp).TotalSeconds);
             ApplyZoomPreview(_playhead + since);
@@ -1427,6 +1435,7 @@ public partial class VideoEditWindow : Window
         _shownView = view;
         PreviewFade(time);
         UpdatePointer(time, view);
+        UpdateKeys(time);
         UpdateOverlayLayer(time, view);
         Scene.RenderTransform = view.IsFull
             ? Transform.Identity
@@ -2310,6 +2319,71 @@ public partial class VideoEditWindow : Window
         }
     }
 
+    // ---------- shortcuts
+
+    // The recording kept the shortcuts pressed, and the video is not being saved without them.
+    private bool DrawsKeys => _timeline != null && KeyLayer.For(_track, _timeline.KeysHidden, _timeline.Segments) != null;
+
+    // The switch is offered only over a recording that has shortcuts to show. Like the fades, it belongs to the edit.
+    private void ShowKeysChoice()
+    {
+        _shownKeysHidden = _timeline?.KeysHidden ?? false;
+        KeysBox.Visibility = _track?.Keys is { Count: > 0 } ? Visibility.Visible : Visibility.Collapsed;
+        KeysBox.IsChecked = !_shownKeysHidden;
+    }
+
+    private void OnKeysChanged(object sender, RoutedEventArgs e)
+    {
+        if (CanEdit)
+        {
+            _timeline!.SetKeysHidden(KeysBox.IsChecked != true);
+        }
+        else
+        {
+            ShowKeysChoice();
+        }
+    }
+
+    // The keys the saved video will have at this moment, drawn by the same code at the video's size and stretched over the stage.
+    private void UpdateKeys(double time)
+    {
+        IReadOnlyList<(string Label, int Count)> shown = DrawsKeys && !CropEditing
+            ? KeyTracker.Shown(_track!.Keys!, (long)Math.Round(CursorLayer.ToOriginal(_timeline!.Segments, time) * 1000))
+            : [];
+        if (shown.Count == 0 || SceneSize() is not { } scene)
+        {
+            KeysImage.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        string drawn = $"{scene}|{string.Join(";", shown)}";
+        if (drawn != _drawnKeys)
+        {
+            KeysImage.Source = KeyPainter.Strip(scene, shown); // only when what shows changes, not at every picture
+            _drawnKeys = drawn;
+        }
+        KeysImage.Height = Stage.Height * KeyPainter.StripHeight(scene) / scene.Height;
+        KeysImage.Visibility = Visibility.Visible;
+    }
+
+    // The size of the video before it is made smaller, as ZoomRenderer works it out; null before the video has opened.
+    private System.Drawing.Size? SceneSize()
+    {
+        if (OutputArea() is not { } area)
+        {
+            return null;
+        }
+        VideoAspect aspect = _timeline?.Aspect ?? VideoAspect.Original;
+        (int width, int height) = aspect.SceneSize(area.Width, area.Height);
+        VideoFrameStyle frame = _frame.ForScene(aspect.IsLetterboxed(area.Width, area.Height));
+        if (frame.Enabled)
+        {
+            FrameLayout grown = FrameLayout.ForExport(frame, width, height, area.Width, area.Height); // as ZoomRenderer makes it
+            (width, height) = (grown.Width, grown.Height);
+        }
+        return new System.Drawing.Size(width, height);
+    }
+
     // While playing, the picture and the sound fade as the saved video's will; paused, the picture is shown whole to work on it.
     private void PreviewFade(double time)
     {
@@ -2324,19 +2398,12 @@ public partial class VideoEditWindow : Window
 
     private void ShowExportSize()
     {
-        if (OutputArea() is not { } area)
+        if (OutputArea() is not { } area || SceneSize() is not { } scene)
         {
             ExportSizeText.Text = "";
             return;
         }
-        VideoAspect aspect = _timeline?.Aspect ?? VideoAspect.Original;
-        (int sceneWidth, int sceneHeight) = aspect.SceneSize(area.Width, area.Height);
-        VideoFrameStyle frame = _frame.ForScene(aspect.IsLetterboxed(area.Width, area.Height));
-        if (frame.Enabled)
-        {
-            FrameLayout grown = FrameLayout.ForExport(frame, sceneWidth, sceneHeight, area.Width, area.Height); // as ZoomRenderer makes it
-            (sceneWidth, sceneHeight) = (grown.Width, grown.Height);
-        }
+        (int sceneWidth, int sceneHeight) = (scene.Width, scene.Height);
         (int width, int height) = _export.SizeFor(sceneWidth, sceneHeight);
         bool reshaped = (sceneWidth, sceneHeight) != (area.Width, area.Height);
         ExportSizeText.Text = _export.Resolution == ExportResolution.Original

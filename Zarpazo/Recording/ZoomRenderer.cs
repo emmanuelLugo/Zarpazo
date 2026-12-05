@@ -32,12 +32,13 @@ internal static class ZoomRenderer
     /// <param name="overlays">The blurs, texts and arrows to draw over every picture, under the pointer; null for none.</param>
     /// <param name="output">The size, quality and frame rate to write; null for the recording's own (see <see cref="VideoExportOptions"/>).
     /// Everything above is worked out at the picture's own size, and the result is made smaller at the end.</param>
+    /// <param name="keys">The shortcuts to draw over every picture, over the pointer; null for none.</param>
     /// <param name="stop">Cancels the work: nothing is left at the target and <see cref="OperationCanceledException"/> is thrown.</param>
     /// <param name="aspect">The video's shape (see <see cref="VideoAspect"/>); another than the cropped picture's puts it in the middle
     /// of a canvas of that shape, on the frame's background (with no frame chosen, only the background).</param>
     public static async Task RenderAsync(string source, string target, ZoomCamera camera, VideoFrameStyle? frame, IProgress<double>? progress = null,
         CursorLayer? cursor = null, VideoCrop crop = default, PlayClock? clock = null, OverlayLayer? overlays = null, VideoExportOptions? output = null,
-        VideoAspect aspect = VideoAspect.Original, bool motionBlur = false, VideoFades fades = default,
+        VideoAspect aspect = VideoAspect.Original, bool motionBlur = false, VideoFades fades = default, KeyLayer? keys = null,
         CancellationToken stop = default)
     {
         stop.ThrowIfCancellationRequested();
@@ -176,6 +177,7 @@ internal static class ZoomRenderer
                     (ZoomView, ZoomView)? pointerShutter = sharp == null ? null
                         : (camera.ViewAt(t - MotionBlur.PointerShutterSeconds / 2), camera.ViewAt(t + MotionBlur.PointerShutterSeconds / 2));
                     cursor?.Draw(canvas, width, height, t, view, layout, pointerShutter);
+                    keys?.Draw(canvas, width, height, t);
                     VideoFades.Darken(canvas, fades.At(t, duration - frame)); // the last picture is the black one
                     if (full != null)
                     {
