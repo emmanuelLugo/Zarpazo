@@ -77,6 +77,13 @@ internal sealed class TrayIcon : IDisposable
             ContextMenuStrip = menu,
             Visible = true,
         };
+        _icon.MouseClick += (_, e) =>
+        {
+            if (e.Button == MouseButtons.Left)
+            {
+                onCapture();
+            }
+        };
         _icon.BalloonTipClicked += (_, _) =>
         {
             Action? click = _balloonClick;

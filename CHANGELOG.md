@@ -6,6 +6,9 @@ El flujo de publicación lee la sección de la versión que se etiqueta (`## [0.
 
 ## [Sin publicar]
 
+### Cambiado
+- El clic izquierdo en el icono de la bandeja captura, igual que «Capturar» en el menú (durante una grabación, la detiene). El clic derecho sigue abriendo el menú.
+
 ## [0.15.1] - 2026-12-04
 
 ### Cambiado
