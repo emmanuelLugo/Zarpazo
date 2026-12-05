@@ -1301,15 +1301,18 @@
                                     <Border x:Name="ShadowCard" HorizontalAlignment="Left" VerticalAlignment="Top" Background="Black" />
                                 </Grid>
                                 <!-- The recording at its own size; a crop shifts it so the part kept starts at the corner, and the
-                                     host's clip hides the rest: all of it done by the graphics card. -->
-                                <Grid x:Name="ContentHost" HorizontalAlignment="Left" VerticalAlignment="Top">
-                                    <Canvas>
-                                        <MediaElement x:Name="Player" LoadedBehavior="Manual" UnloadedBehavior="Manual" ScrubbingEnabled="True"
-                                                      Stretch="Fill" IsMuted="False" MediaOpened="OnOpened" MediaFailed="OnFailed" MediaEnded="OnMediaEnded" />
-                                    </Canvas>
-                                    <!-- The blurs, texts and arrows, in the recording's pixels, so the zoom and the frame carry them along. -->
-                                    <Canvas x:Name="OverlayCanvas" IsHitTestVisible="False" />
-                                </Grid>
+                                     host's clip hides the rest: all of it done by the graphics card. The Canvas around it matters: a
+                                     9:16 scene can be narrower than the recording, and a Grid would cut it there before it is shrunk. -->
+                                <Canvas>
+                                    <Grid x:Name="ContentHost">
+                                        <Canvas>
+                                            <MediaElement x:Name="Player" LoadedBehavior="Manual" UnloadedBehavior="Manual" ScrubbingEnabled="True"
+                                                          Stretch="Fill" IsMuted="False" MediaOpened="OnOpened" MediaFailed="OnFailed" MediaEnded="OnMediaEnded" />
+                                        </Canvas>
+                                        <!-- The blurs, texts and arrows, in the recording's pixels, so the zoom and the frame carry them along. -->
+                                        <Canvas x:Name="OverlayCanvas" IsHitTestVisible="False" />
+                                    </Grid>
+                                </Canvas>
                                 <!-- The frame's title bar above the recording, and the line along the card's edge over it. -->
                                 <Border x:Name="BarHost" HorizontalAlignment="Left" VerticalAlignment="Top" Visibility="Collapsed" IsHitTestVisible="False" />
                                 <Border x:Name="FrameRing" HorizontalAlignment="Left" VerticalAlignment="Top" Visibility="Collapsed" IsHitTestVisible="False" />

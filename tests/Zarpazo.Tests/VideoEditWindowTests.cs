@@ -111,6 +111,44 @@ public sealed class VideoEditWindowTests : IClassFixture<SampleVideos>, IDisposa
         });
     }
 
+    // Only a recording wider than 1080 px gets a 9:16 canvas narrower than itself (the canvas stops at 1920 high).
+    [Fact]
+    public async Task A_canvas_narrower_than_the_recording_still_shows_all_of_it()
+    {
+        string video = Path.Combine(_folder, "hd.mp4");
+        var writer = new Mp4Writer(video, 1280, 720, fps: 30, withAudio: false);
+        writer.Start();
+        var pixels = new byte[1280 * 720 * 4];
+        for (int frame = 0; frame < 30; frame++)
+        {
+            writer.AddVideo(pixels, TimeSpan.FromSeconds(frame / 30.0));
+            await Task.Delay(33);
+        }
+        await writer.FinishAsync();
+
+        Sta.Run(() =>
+        {
+            var window = new VideoEditWindow(video);
+            window.Show();
+            try
+            {
+                Assert.True(Pump(() => window.Timeline != null), "the video should open");
+
+                window.AspectTallTile.IsChecked = true;
+                window.AspectTallTile.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+                Pump(() => false, 300);
+
+                Assert.True(window.Stage.Width < window.ContentHost.Width, "the case being tested");
+                Assert.Null(System.Windows.Controls.Primitives.LayoutInformation.GetLayoutClip(window.ContentHost));
+            }
+            finally
+            {
+                window.Timeline?.Undo(); // with the shape changed, closing would stop to ask whether to discard it
+                window.Close();
+            }
+        });
+    }
+
     [Fact]
     public void The_timeline_fills_the_width_when_the_window_changes_size_at_once()
     {

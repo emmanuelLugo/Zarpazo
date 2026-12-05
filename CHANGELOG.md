@@ -14,6 +14,9 @@ El flujo de publicación lee la sección de la versión que se etiqueta (`## [0.
 - Editor de video, panel Cursor más ordenado: las dos filas de colores tienen nombre, los efectos de clic caben en una fila, el borde se ajusta desde el botón junto a «Tamaño» y el halo va aparte. La barra de desplazamiento de los paneles es más fina y solo se ve con el ratón encima.
 - El clic izquierdo en el icono de la bandeja captura, igual que «Capturar» en el menú (durante una grabación, la detiene). El clic derecho sigue abriendo el menú.
 
+### Corregido
+- Editor de video: en formato 9:16 la vista previa mostraba solo una parte de la grabación y el resto en negro.
+
 ## [0.15.1] - 2026-12-04
 
 ### Cambiado
