@@ -9,7 +9,7 @@ internal sealed class KeyTracker(IInputState input)
     private const int LastKey = 0xFE;
 
     private readonly bool[] _wasDown = new bool[LastKey + 1];
-    private readonly List<(string Label, long Time)> _shown = [];
+    private readonly List<(string Label, long Time, int Count)> _shown = [];
 
     /// <summary>Looks at the keyboard once; call it for every picture taken.</summary>
     public void Update(long timeMs)
@@ -32,7 +32,15 @@ internal sealed class KeyTracker(IInputState input)
 
             if (KeyLabels.Describe(key, control, alt, shift, windows) is { } label)
             {
-                _shown.Add((label, timeMs));
+                // The same one again while it is still on show is counted, not listed twice.
+                if (_shown is [.., var last] && last.Label == label && timeMs - last.Time <= ShownMilliseconds)
+                {
+                    _shown[^1] = (label, timeMs, last.Count + 1);
+                }
+                else
+                {
+                    _shown.Add((label, timeMs, 1));
+                }
             }
         }
 
@@ -43,6 +51,6 @@ internal sealed class KeyTracker(IInputState input)
         }
     }
 
-    /// <summary>What to draw now: the recent shortcuts, oldest first; empty when there is nothing to show.</summary>
-    public IReadOnlyList<string> Current => _shown.Select(entry => entry.Label).ToList();
+    /// <summary>What to draw now: the recent shortcuts, oldest first, with how many times in a row each was pressed; empty when there is nothing to show.</summary>
+    public IReadOnlyList<(string Label, int Count)> Current => _shown.Select(entry => (entry.Label, entry.Count)).ToList();
 }

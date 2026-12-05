@@ -38,6 +38,10 @@ internal static class KeyLabels
         return string.Join("+", parts);
     }
 
+    /// <summary>The keys that make up a label from <see cref="Describe"/>: "Ctrl+C" is "Ctrl" and "C".</summary>
+    public static string[] Split(string label) =>
+        label.EndsWith("++", StringComparison.Ordinal) ? [.. label[..^2].Split('+'), "+"] : label.Split('+'); // "+" is also a key
+
     /// <summary>True for the keys that are only modifiers: pressing them is not, by itself, something to show.</summary>
     public static bool IsModifier(int virtualKey) =>
         virtualKey is Shift or Control or Alt or LeftWindows or RightWindows or (>= 0xA0 and <= 0xA5);

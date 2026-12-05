@@ -113,11 +113,11 @@ public sealed class RecordingEffectsTests
 
         input.Press(Ctrl, C);
         keys.Update(1000);
-        Assert.Equal(["Ctrl+C"], keys.Current);
+        Assert.Equal([("Ctrl+C", 1)], keys.Current);
 
         input.Release(Ctrl, C);
         keys.Update(1500);
-        Assert.Equal(["Ctrl+C"], keys.Current); // still on show
+        Assert.Equal([("Ctrl+C", 1)], keys.Current); // still on show
 
         keys.Update(3000);
         Assert.Empty(keys.Current);
@@ -150,7 +150,7 @@ public sealed class RecordingEffectsTests
             keys.Update(t * 33);
         }
 
-        Assert.Equal(["Enter"], keys.Current);
+        Assert.Equal([("Enter", 1)], keys.Current);
     }
 
     [Fact]
@@ -166,7 +166,54 @@ public sealed class RecordingEffectsTests
             input.Release(key);
         }
 
-        Assert.Equal(["F3", "F4", "F5"], keys.Current);
+        Assert.Equal([("F3", 1), ("F4", 1), ("F5", 1)], keys.Current);
+    }
+
+    [Fact]
+    public void The_same_shortcut_pressed_again_is_counted_while_it_is_still_on_show()
+    {
+        var input = new FakeInput();
+        var keys = new KeyTracker(input);
+        void Tap(long time)
+        {
+            input.Press(Enter);
+            keys.Update(time);
+            input.Release(Enter);
+            keys.Update(time + 33);
+        }
+
+        Tap(0);
+        Tap(1000);
+        Tap(2000); // counted from the last press, not the first
+        Assert.Equal([("Enter", 3)], keys.Current);
+
+        Tap(9000); // long gone: it starts over
+        Assert.Equal([("Enter", 1)], keys.Current);
+    }
+
+    [Theory]
+    [InlineData("Enter", new[] { "Enter" })]
+    [InlineData("Ctrl+Mayús+C", new[] { "Ctrl", "Mayús", "C" })]
+    [InlineData("Ctrl++", new[] { "Ctrl", "+" })]
+    public void A_label_is_split_into_its_keys(string label, string[] expected)
+    {
+        Assert.Equal(expected, KeyLabels.Split(label));
+    }
+
+    [Fact]
+    public void Shortcuts_too_wide_for_a_narrow_area_are_shrunk_to_fit()
+    {
+        var input = new FakeInput();
+        var effects = new RecordingEffects(input, highlightCursor: false, showKeys: true);
+        input.Press(Ctrl, KeyLabels.Shift, KeyLabels.Alt, 0x2C); // Ctrl+Alt+Mayús+Impr Pant
+
+        using Bitmap bitmap = Gray();
+        DrawFrame(effects, bitmap, 0);
+
+        bool Column(int x) => Enumerable.Range(0, 120).Any(y => Changed(bitmap, x, y));
+        Assert.True(Column(100), "the keys should be drawn");
+        Assert.False(Column(2), "with room left on both sides");
+        Assert.False(Column(197));
     }
 
     // ---------- what is drawn

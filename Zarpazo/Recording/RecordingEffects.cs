@@ -16,6 +16,18 @@ internal sealed class RecordingEffects
     private const int RippleStartRadius = 14;
     private const int RippleGrowth = 26;
 
+    // The keys at the bottom, measured with a 25 px letter; everything is scaled together to fit the picture.
+    private const float KeyLetter = 25;
+    private const float KeyHeight = 56;
+    private const float KeyLip = 6;
+    private const float KeyMinWidth = 56;
+    private const float KeyPadding = 18;
+    private const float PlusWidth = 24;
+    private const float CountGap = 8;
+    private const float ShortcutGap = 30;
+    private const float PanelPadding = 16;
+    private const float PanelHeight = KeyHeight + KeyLip + 2 * PanelPadding;
+
     private static readonly (int Key, Color Color)[] Buttons =
     [
         (VkLeft, Color.FromArgb(0xFF, 0xC1, 0x07)),   // amber
@@ -113,34 +125,85 @@ internal sealed class RecordingEffects
         }
     }
 
-    /// <summary>The shortcuts pressed lately, in a dark pill at the bottom of the picture.</summary>
+    /// <summary>The shortcuts pressed lately, drawn as keyboard keys on a dark panel at the bottom of the picture.</summary>
     public void DrawKeys(Graphics graphics, Size size)
     {
-        IReadOnlyList<string> labels = _keys?.Current ?? [];
-        if (labels.Count == 0)
+        IReadOnlyList<(string Label, int Count)> shortcuts = _keys?.Current ?? [];
+        if (shortcuts.Count == 0)
         {
             return;
         }
 
+        GraphicsState state = graphics.Save();
         graphics.SmoothingMode = SmoothingMode.AntiAlias;
-        graphics.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
-        float fontSize = Math.Clamp(size.Height / 16f, 14f, 28f);
-        using var font = new Font("Segoe UI", fontSize, FontStyle.Bold, GraphicsUnit.Pixel);
-        string text = string.Join("   ", labels);
-        SizeF measured = graphics.MeasureString(text, font);
+        graphics.TextRenderingHint = TextRenderingHint.AntiAlias; // grid fitting does not survive the scaling below
+        using var letter = new Font("Segoe UI", KeyLetter, FontStyle.Bold, GraphicsUnit.Pixel);
+        using var small = new Font("Segoe UI", KeyLetter * 0.88f, FontStyle.Bold, GraphicsUnit.Pixel);
+        using var centered = new StringFormat(StringFormat.GenericTypographic) { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
 
-        float padding = fontSize * 0.6f;
-        var pill = new RectangleF(
-            (size.Width - measured.Width) / 2 - padding,
-            size.Height - measured.Height - padding * 2 - fontSize,
-            measured.Width + padding * 2,
-            measured.Height + padding);
-        using (GraphicsPath path = RoundedRectangle(pill, pill.Height / 2))
-        using (var background = new SolidBrush(Color.FromArgb(0xD8, 0x20, 0x21, 0x24)))
+        float TextWidth(string text, Font font) => graphics.MeasureString(text, font, PointF.Empty, centered).Width;
+
+        // From left to right: each key is a cap; "+" and the times it was repeated are plain text.
+        var items = new List<(string Text, float X, float Width, bool IsKey)>();
+        float right = PanelPadding;
+        void Add(string text, float width, bool isKey)
         {
-            graphics.FillPath(background, path);
+            items.Add((text, right, width, isKey));
+            right += width;
         }
-        graphics.DrawString(text, font, Brushes.White, pill.X + padding, pill.Y + padding / 2);
+
+        foreach ((string label, int count) in shortcuts)
+        {
+            if (items.Count > 0)
+            {
+                right += ShortcutGap;
+            }
+            string[] keys = KeyLabels.Split(label);
+            for (int i = 0; i < keys.Length; i++)
+            {
+                if (i > 0)
+                {
+                    Add("+", PlusWidth, false);
+                }
+                string name = keys[i] == "Enter" ? "Enter ↵" : keys[i];
+                Add(name, Math.Max(KeyMinWidth, TextWidth(name, letter) + 2 * KeyPadding), true);
+            }
+            if (count > 1)
+            {
+                right += CountGap;
+                string times = $"×{count}";
+                Add(times, TextWidth(times, small) + CountGap, false);
+            }
+        }
+
+        float panelWidth = right + PanelPadding;
+        float fontSize = Math.Clamp(size.Height / 28f, 14f, 32f);
+        float scale = Math.Min(fontSize / KeyLetter, (size.Width - 16) / panelWidth); // a narrow area shrinks them to fit
+        graphics.TranslateTransform((size.Width - panelWidth * scale) / 2, size.Height - PanelHeight * scale - fontSize);
+        graphics.ScaleTransform(scale, scale);
+
+        using var panel = new SolidBrush(Color.FromArgb(0xCD, 0x18, 0x19, 0x1C));
+        using var side = new SolidBrush(Color.FromArgb(0xA0, 0xA6, 0xB0));
+        using var face = new SolidBrush(Color.FromArgb(0xFA, 0xFB, 0xFC));
+        using var ink = new SolidBrush(Color.FromArgb(0x20, 0x21, 0x24));
+
+        void Fill(Brush brush, float x, float y, float width, float height, float radius)
+        {
+            using GraphicsPath path = RoundedRectangle(new RectangleF(x, y, width, height), radius);
+            graphics.FillPath(brush, path);
+        }
+
+        Fill(panel, 0, 0, panelWidth, PanelHeight, 18);
+        foreach ((string text, float x, float width, bool isKey) in items)
+        {
+            if (isKey)
+            {
+                Fill(side, x, PanelPadding, width, KeyHeight + KeyLip, 11);
+                Fill(face, x, PanelPadding, width, KeyHeight, 11);
+            }
+            graphics.DrawString(text, isKey ? letter : small, isKey ? ink : Brushes.White, new PointF(x + width / 2, PanelPadding + KeyHeight / 2), centered);
+        }
+        graphics.Restore(state);
     }
 
     private static GraphicsPath RoundedRectangle(RectangleF area, float radius)
