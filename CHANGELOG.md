@@ -6,6 +6,11 @@ El flujo de publicación lee la sección de la versión que se etiqueta (`## [0.
 
 ## [Sin publicar]
 
+## [0.15.1] - 2026-12-04
+
+### Cambiado
+- Ajustes menores.
+
 ## [0.15.0] - 2026-12-01
 
 ### Añadido
@@ -249,7 +254,8 @@ Primera versión.
 - Historial de capturas y grabaciones, ajustes de calidad e inicio con Windows.
 - Instalador por usuario sin permisos de administrador, y ejecutables sueltos `Zarpazo.exe` y `Zarpazo-ligero.exe`.
 
-[Sin publicar]: https://github.com/emmanuelLugo/Zarpazo/compare/v0.15.0...HEAD
+[Sin publicar]: https://github.com/emmanuelLugo/Zarpazo/compare/v0.15.1...HEAD
+[0.15.1]: https://github.com/emmanuelLugo/Zarpazo/compare/v0.15.0...v0.15.1
 [0.15.0]: https://github.com/emmanuelLugo/Zarpazo/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/emmanuelLugo/Zarpazo/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/emmanuelLugo/Zarpazo/compare/v0.12.0...v0.13.0
