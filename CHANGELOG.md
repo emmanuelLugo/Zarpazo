@@ -6,6 +6,8 @@ El flujo de publicación lee la sección de la versión que se etiqueta (`## [0.
 
 ## [Sin publicar]
 
+## [0.16.0] - 2026-12-05
+
 ### Añadido
 - Editor de video, panel Marco: estilos «Estelas» y «Rasgadura», fondos propios de Zarpazo dibujados al tamaño del video.
 - Editor de video, panel Cursor: al elegir un efecto de clic (o activar «Rebote» o «Foco») se reproduce sin sonido el clic más cercano, y el cabezal vuelve a donde estaba.
@@ -267,7 +269,8 @@ Primera versión.
 - Historial de capturas y grabaciones, ajustes de calidad e inicio con Windows.
 - Instalador por usuario sin permisos de administrador, y ejecutables sueltos `Zarpazo.exe` y `Zarpazo-ligero.exe`.
 
-[Sin publicar]: https://github.com/emmanuelLugo/Zarpazo/compare/v0.15.1...HEAD
+[Sin publicar]: https://github.com/emmanuelLugo/Zarpazo/compare/v0.16.0...HEAD
+[0.16.0]: https://github.com/emmanuelLugo/Zarpazo/compare/v0.15.1...v0.16.0
 [0.15.1]: https://github.com/emmanuelLugo/Zarpazo/compare/v0.15.0...v0.15.1
 [0.15.0]: https://github.com/emmanuelLugo/Zarpazo/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/emmanuelLugo/Zarpazo/compare/v0.13.0...v0.14.0
