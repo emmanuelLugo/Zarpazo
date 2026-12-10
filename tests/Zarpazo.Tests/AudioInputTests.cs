@@ -16,11 +16,28 @@ public sealed class AudioInputTests
 
         public event EventHandler<StoppedEventArgs>? RecordingStopped;
 
-        public void StartRecording() => Starts++;
+        public bool Blocked { get; init; }
+
+        public void StartRecording()
+        {
+            if (Blocked)
+            {
+                throw new UnauthorizedAccessException();
+            }
+            Starts++;
+        }
 
         public void StopRecording() => RecordingStopped?.Invoke(this, new StoppedEventArgs());
 
         public void Dispose() => DataAvailable = null;
+    }
+
+    [Fact]
+    public void A_microphone_blocked_in_Windows_is_reported_like_any_device_that_will_not_open()
+    {
+        using AudioInput input = AudioInput.FromCapture(new CountingCapture { Blocked = true }, "Micrófono", isMicrophone: true);
+
+        Assert.Throws<System.Runtime.InteropServices.COMException>(input.Start);
     }
 
     [Fact]

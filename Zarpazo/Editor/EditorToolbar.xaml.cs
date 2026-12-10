@@ -416,7 +416,7 @@ public partial class EditorToolbar : UserControl
         MicrophoneLevelTrack.Opacity = _microphoneProbe is null ? 0.35 : 1;
         SpeakersLevelTrack.Opacity = _speakersProbe is null ? 0.35 : 1;
         MicrophoneLevelHint.Text = !video || !_recording.Microphone ? ""
-            : _microphoneProbe is null ? "No se pudo abrir este micrófono. Prueba con otro."
+            : _microphoneProbe is null ? "No se pudo abrir este micrófono. Revisa Privacidad > Micrófono en Windows o prueba con otro."
             : "Di algo: la barra debe moverse. Si no se mueve, no se está grabando.";
 
         if (_microphoneProbe is not null || _speakersProbe is not null)

@@ -98,7 +98,7 @@ internal sealed class VideoJob : RecordingJob
             catch (System.Runtime.InteropServices.COMException)
             {
                 problems.Add(input.IsMicrophone
-                    ? "No se pudo abrir el micrófono: se grabó sin él."
+                    ? "No se pudo abrir el micrófono (revisa Privacidad > Micrófono en Windows): se grabó sin él."
                     : "No se pudo grabar el sonido de Windows (pasa con auriculares Bluetooth en modo manos libres): se grabó sin él.");
                 inputs.Remove(input);
                 input.Dispose();

@@ -5,6 +5,8 @@ Todos los cambios importantes de Zarpazo se anotan aquí. El formato sigue [Keep
 El flujo de publicación lee la sección de la versión que se etiqueta (`## [0.1.0]`) y la usa como notas de la release.
 
 ## [Sin publicar]
+### Corregido
+- Grabación: si el micrófono está bloqueado en la privacidad de Windows, al activarlo ya no se cierra la app; se avisa y se puede grabar sin él.
 
 ## [0.16.0] - 2026-12-05
 

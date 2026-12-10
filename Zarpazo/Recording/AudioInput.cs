@@ -79,7 +79,7 @@ internal sealed class AudioInput : IDisposable
                 : enumerator.GetDevice(deviceId);
             return new AudioInput(new WasapiCapture(device), "Micrófono", isMicrophone: true);
         }
-        catch (System.Runtime.InteropServices.COMException)
+        catch (Exception e) when (e is System.Runtime.InteropServices.COMException or UnauthorizedAccessException)
         {
             throw new InvalidOperationException(string.IsNullOrEmpty(deviceId)
                 ? "No se encontró un micrófono."
@@ -116,7 +116,15 @@ internal sealed class AudioInput : IDisposable
     {
         if (!_started)
         {
-            _capture.StartRecording();
+            try
+            {
+                _capture.StartRecording();
+            }
+            catch (UnauthorizedAccessException e)
+            {
+                // A microphone blocked in Windows answers E_ACCESSDENIED, which .NET does not raise as a COMException.
+                throw new System.Runtime.InteropServices.COMException(e.Message, e.HResult);
+            }
             _started = true;
         }
     }
