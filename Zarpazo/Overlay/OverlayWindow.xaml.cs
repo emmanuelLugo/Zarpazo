@@ -276,7 +276,7 @@ public partial class OverlayWindow : Window
     /// <summary>An area was copied, saved, pinned or recorded: its place in physical screen pixels, so it can be repeated.</summary>
     internal event Action<Rectangle>? AreaUsed;
 
-    /// <summary>The capture was copied or saved: what happened, and the file written if there is one.</summary>
+    /// <summary>The capture, or the text in it, was copied or saved: what happened, and the file written if there is one.</summary>
     internal event Action<string, string?>? Delivered;
 
     /// <summary>The capture was copied but could not be saved by itself (the reason).</summary>
@@ -436,7 +436,7 @@ public partial class OverlayWindow : Window
         Close();
     }
 
-    /// <summary>Reads the text in the chosen area and copies it. The overlay stays open so the area can be adjusted and tried again.</summary>
+    /// <summary>Reads the text in the chosen area and copies it. Closes once copied; otherwise stays open so the area can be adjusted and tried again.</summary>
     private async void OnOcr(object? sender, EventArgs e)
     {
         if (_recognizing)
@@ -464,7 +464,8 @@ public partial class OverlayWindow : Window
             }
 
             Clipboard.SetDataObject(text, copy: true);
-            ShowNotice($"Texto copiado ({text.Length} caracteres)");
+            Delivered?.Invoke($"Texto copiado ({text.Length} caracteres)", null);
+            Close();
         }
         catch (InvalidOperationException ex)
         {
