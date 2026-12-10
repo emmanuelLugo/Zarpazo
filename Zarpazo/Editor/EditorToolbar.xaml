@@ -492,6 +492,11 @@
                                 </Border>
                                 <TextBlock x:Name="MicrophoneLevelHint" Margin="0,4,0,0" Foreground="#80FFFFFF" FontFamily="Segoe UI" FontSize="11"
                                            TextWrapping="Wrap" />
+                                <!-- Windows has no "allow?" prompt for desktop programs: the closest is taking the person to the switch. -->
+                                <TextBlock x:Name="MicrophoneAllowLink" Visibility="Collapsed" Margin="0,4,0,0" FontFamily="Segoe UI" FontSize="12"
+                                           ToolTip="Se cierra la captura y se abre Configuración. Activa 'Permitir que las aplicaciones de escritorio accedan al micrófono'.">
+                                    <Hyperlink Click="OnAllowMicrophone" Foreground="{DynamicResource AccentHover}">Permitir el micrófono en Windows</Hyperlink>
+                                </TextBlock>
                             </StackPanel>
 
                             <CheckBox x:Name="RecordSystemSoundBox" Style="{StaticResource SwitchRow}" AutomationProperties.Name="Sonido de Windows" Click="OnRecordSystemSound"

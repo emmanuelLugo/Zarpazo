@@ -418,6 +418,7 @@ public partial class EditorToolbar : UserControl
         MicrophoneLevelHint.Text = !video || !_recording.Microphone ? ""
             : _microphoneProbe is null ? "No se pudo abrir este micrófono. Revisa Privacidad > Micrófono en Windows o prueba con otro."
             : "Di algo: la barra debe moverse. Si no se mueve, no se está grabando.";
+        MicrophoneAllowLink.Visibility = video && _recording.Microphone && _microphoneProbe is null ? Visibility.Visible : Visibility.Collapsed;
 
         if (_microphoneProbe is not null || _speakersProbe is not null)
         {
@@ -471,6 +472,20 @@ public partial class EditorToolbar : UserControl
     {
         _recording = _recording with { Microphone = RecordMicrophoneBox.IsChecked == true };
         RefreshLevelProbes();
+    }
+
+    private void OnAllowMicrophone(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ms-settings:privacy-microphone") { UseShellExecute = true });
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            return; // no settings page to open: the written hint stays on screen
+        }
+        RecordPopup.IsOpen = false;
+        CloseRequested?.Invoke(this, EventArgs.Empty); // the capture covers the whole screen, settings would open behind it
     }
 
     private void OnRecordHighlight(object sender, RoutedEventArgs e) =>

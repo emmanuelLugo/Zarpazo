@@ -6,7 +6,7 @@ El flujo de publicación lee la sección de la versión que se etiqueta (`## [0.
 
 ## [Sin publicar]
 ### Corregido
-- Grabación: si el micrófono está bloqueado en la privacidad de Windows, al activarlo ya no se cierra la app; se avisa y se puede grabar sin él.
+- Grabación: si el micrófono está bloqueado en la privacidad de Windows, al activarlo ya no se cierra la app; se avisa y se puede grabar sin él. El aviso trae un enlace que abre los permisos de micrófono de Windows.
 
 ## [0.16.0] - 2026-12-05
 
