@@ -6,7 +6,7 @@ El flujo de publicación lee la sección de la versión que se etiqueta (`## [0.
 
 ## [Sin publicar]
 ### Añadido
-- Impr Pant en Windows 11: el aviso de que Windows abre Recortes se desactiva con un clic (en el globo o en Configuración > Atajos).
+- Impr Pant en Windows 11: al abrir por primera vez, Zarpazo desactiva que Windows abra Recortes con esa tecla y lo avisa. Si se vuelve a activar, solo avisa y se desactiva con un clic (en el globo o en Configuración > Atajos).
 ### Cambiado
 - Al copiar el texto de la imagen, la captura se cierra sola y el aviso sale en la esquina.
 ### Corregido

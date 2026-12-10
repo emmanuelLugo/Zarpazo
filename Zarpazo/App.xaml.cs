@@ -113,7 +113,7 @@ public partial class App : Application
         }
         else if (PrintScreenConflict.Applies(_settings.Current.HotKey))
         {
-            _tray.ShowWarning("Windows abre Recortes con Impr Pant en vez de Zarpazo. Haz clic aquí para desactivarlo.", DisableSnippingPrintScreen);
+            TakePrintScreenFromSnippingTool();
         }
         _guide.Changed += () => _tray!.SetGroupMode(_guide.AddsOnCapture, _guide.Steps.Count);
         _tray.SetGroupMode(false, _guide.Steps.Count);
@@ -196,6 +196,27 @@ public partial class App : Application
             _delayPending = false;
             OnMaybeIdle();
         }
+    }
+
+    // Done without asking, so that Print Screen works from the first run, but only once and saying what was changed.
+    private void TakePrintScreenFromSnippingTool()
+    {
+        if (_settings.Current.SnippingPrintScreenDisabled || !PrintScreenConflict.TryDisable())
+        {
+            _tray!.ShowWarning("Windows abre Recortes con Impr Pant en vez de Zarpazo. Haz clic aquí para desactivarlo.", DisableSnippingPrintScreen);
+            return;
+        }
+
+        _settings.Current.SnippingPrintScreenDisabled = true;
+        try
+        {
+            _settings.Save();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Not remembered: it is done and announced again next time.
+        }
+        _tray!.ShowInfo("Impr Pant ahora es de Zarpazo: se desactivó que Windows abra Recortes con esa tecla. Si todavía se abre, cierra sesión o reinicia.");
     }
 
     private void DisableSnippingPrintScreen()

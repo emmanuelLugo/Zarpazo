@@ -129,6 +129,9 @@ internal sealed class AppSettings
     public string BeautifyBar { get; set; } = Output.BeautifyStyle.Default.Bar.ToString();
     public bool BeautifyLightBar { get; set; } = Output.BeautifyStyle.Default.LightBar;
 
+    /// <summary>Zarpazo already took Print Screen from the Snipping Tool once; if the person gives it back, they are only warned.</summary>
+    public bool SnippingPrintScreenDisabled { get; set; }
+
     /// <summary>"gif" or "video"; what the recording panel starts with.</summary>
     public string RecordFormat { get; set; } = "gif";
     public bool RecordMicrophone { get; set; }
