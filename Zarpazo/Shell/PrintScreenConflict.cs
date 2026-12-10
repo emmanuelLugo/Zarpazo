@@ -30,12 +30,30 @@ internal static class PrintScreenConflict
         }
     }
 
+    /// <summary>Turns the option off for this person (no administrator needed). False if Windows would not let it.</summary>
+    public static bool TryDisable()
+    {
+        try
+        {
+            using RegistryKey key = Registry.CurrentUser.CreateSubKey(KeyPath);
+            key.SetValue(ValueName, 0, RegistryValueKind.DWord);
+            return true;
+        }
+        catch (Exception ex) when (ex is System.Security.SecurityException or UnauthorizedAccessException or System.IO.IOException)
+        {
+            return false;
+        }
+    }
+
+    // Windows 11 22H2 and later have the option on without writing anything, so a missing value means "on" there.
+    internal static bool IsOn(object? value, bool onByDefault) => value is int number ? number != 0 : onByDefault;
+
     private static bool WindowsOwnsPrintScreen()
     {
         try
         {
             using RegistryKey? key = Registry.CurrentUser.OpenSubKey(KeyPath);
-            return key?.GetValue(ValueName) is 1; // missing on older Windows versions: nothing to warn about
+            return IsOn(key?.GetValue(ValueName), OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22621));
         }
         catch (Exception ex) when (ex is System.Security.SecurityException or UnauthorizedAccessException)
         {

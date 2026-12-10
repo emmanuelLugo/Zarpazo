@@ -113,7 +113,7 @@ public partial class App : Application
         }
         else if (PrintScreenConflict.Applies(_settings.Current.HotKey))
         {
-            _tray.ShowWarning("Windows tiene Impr Pant asignada al Recortes y puede abrirlo en vez de Zarpazo. Desactiva \"Usar el botón Impr Pant para abrir la captura de pantalla\" en Configuración de Windows, o cambia el atajo en Zarpazo.");
+            _tray.ShowWarning("Windows abre Recortes con Impr Pant en vez de Zarpazo. Haz clic aquí para desactivarlo.", DisableSnippingPrintScreen);
         }
         _guide.Changed += () => _tray!.SetGroupMode(_guide.AddsOnCapture, _guide.Steps.Count);
         _tray.SetGroupMode(false, _guide.Steps.Count);
@@ -195,6 +195,18 @@ public partial class App : Application
         {
             _delayPending = false;
             OnMaybeIdle();
+        }
+    }
+
+    private void DisableSnippingPrintScreen()
+    {
+        if (PrintScreenConflict.TryDisable())
+        {
+            _tray!.ShowInfo("Listo. Si Impr Pant sigue abriendo Recortes, cierra sesión o reinicia el equipo.");
+        }
+        else
+        {
+            PrintScreenConflict.OpenWindowsSettings();
         }
     }
 

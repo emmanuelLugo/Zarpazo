@@ -338,6 +338,17 @@ public partial class SettingsWindow : Window
     private void ShowPrintScreenNoticeIfNeeded() =>
         PrintScreenNotice.Visibility = PrintScreenConflict.Applies(CaptureHotKey.Value) ? Visibility.Visible : Visibility.Collapsed;
 
+    private void OnDisableSnippingPrintScreen(object sender, RoutedEventArgs e)
+    {
+        if (!PrintScreenConflict.TryDisable())
+        {
+            PrintScreenConflict.OpenWindowsSettings();
+            return;
+        }
+        PrintScreenText.Text = "Listo. Si Impr Pant sigue abriendo Recortes, cierra sesión o reinicia el equipo.";
+        PrintScreenButtons.Visibility = Visibility.Collapsed;
+    }
+
     private void OnOpenWindowsKeyboardSettings(object sender, RoutedEventArgs e) => PrintScreenConflict.OpenWindowsSettings();
 
     // IsCancel only closes windows shown with ShowDialog; this one is modeless, so it has to close itself (Esc too).

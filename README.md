@@ -65,7 +65,7 @@
 | `Zarpazo.exe` | ~75 MB | Ninguno, trae todo incluido |
 | `Zarpazo-ligero.exe` | ~25 MB | [.NET 8 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0) |
 
-> En Windows 11, si `Impr Pant` abre el recorte de Windows, desactiva *Configuración → Accesibilidad → Teclado → Usar el botón Impr Pant para abrir el recorte de pantalla*, o cambia el atajo en la configuración de Zarpazo.
+> En Windows 11, si `Impr Pant` abre el recorte de Windows, desactiva *Configuración → Accesibilidad → Teclado → Usar el botón Impr Pant para abrir el recorte de pantalla*, pulsa el aviso de Zarpazo para desactivarlo, o cambia el atajo en la configuración de Zarpazo.
 
 ## 🗑 Desinstalar
 

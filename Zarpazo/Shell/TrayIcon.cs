@@ -147,9 +147,9 @@ internal sealed class TrayIcon : IDisposable
         }
     }
 
-    public void ShowWarning(string message)
+    public void ShowWarning(string message, Action? click = null)
     {
-        _balloonClick = null; // a click on this notice must not open the update
+        _balloonClick = click; // without one, a click on this notice must not open the update
         _icon.ShowBalloonTip(5000, "Zarpazo", message, ToolTipIcon.Warning);
     }
 

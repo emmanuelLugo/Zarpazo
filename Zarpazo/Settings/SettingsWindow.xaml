@@ -254,9 +254,12 @@
                             <StackPanel x:Name="PrintScreenNotice" Visibility="Collapsed">
                                 <Border Style="{StaticResource Divider}" />
                                 <StackPanel Margin="18,13">
-                                    <TextBlock Style="{StaticResource Hint}" Margin="0"
+                                    <TextBlock x:Name="PrintScreenText" Style="{StaticResource Hint}" Margin="0"
                                                Text="Windows tiene Impr Pant asignada al Recortes y puede abrirlo en vez de Zarpazo. Desactiva &quot;Usar el botón Impr Pant para abrir la captura de pantalla&quot; en Windows o elige otro atajo." />
-                                    <Button Content="Abrir ajustes de teclado de Windows" HorizontalAlignment="Left" Margin="0,8,0,0" Click="OnOpenWindowsKeyboardSettings" />
+                                    <WrapPanel x:Name="PrintScreenButtons">
+                                        <Button Content="Desactivarlo ahora" Margin="0,8,8,0" Click="OnDisableSnippingPrintScreen" />
+                                        <Button Content="Abrir ajustes de teclado de Windows" Margin="0,8,0,0" Click="OnOpenWindowsKeyboardSettings" />
+                                    </WrapPanel>
                                 </StackPanel>
                             </StackPanel>
                         </StackPanel>

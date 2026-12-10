@@ -5,9 +5,12 @@ Todos los cambios importantes de Zarpazo se anotan aquí. El formato sigue [Keep
 El flujo de publicación lee la sección de la versión que se etiqueta (`## [0.1.0]`) y la usa como notas de la release.
 
 ## [Sin publicar]
+### Añadido
+- Impr Pant en Windows 11: el aviso de que Windows abre Recortes se desactiva con un clic (en el globo o en Configuración > Atajos).
 ### Cambiado
 - Al copiar el texto de la imagen, la captura se cierra sola y el aviso sale en la esquina.
 ### Corregido
+- El aviso de Impr Pant ahora también sale en Windows 11, donde Recortes viene activado de fábrica.
 - Grabación: si el micrófono está bloqueado en la privacidad de Windows, al activarlo ya no se cierra la app; se avisa y se puede grabar sin él. El aviso trae un enlace que abre los permisos de micrófono de Windows.
 
 ## [0.16.0] - 2026-12-05
