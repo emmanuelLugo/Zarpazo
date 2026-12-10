@@ -5,11 +5,19 @@ Todos los cambios importantes de Zarpazo se anotan aquí. El formato sigue [Keep
 El flujo de publicación lee la sección de la versión que se etiqueta (`## [0.1.0]`) y la usa como notas de la release.
 
 ## [Sin publicar]
+
+## [0.17.0] - 2026-12-10
+
 ### Añadido
+
 - Impr Pant en Windows 11: al abrir por primera vez, Zarpazo desactiva que Windows abra Recortes con esa tecla y lo avisa. Si se vuelve a activar, solo avisa y se desactiva con un clic (en el globo o en Configuración > Atajos).
+
 ### Cambiado
+
 - Al copiar el texto de la imagen, la captura se cierra sola y el aviso sale en la esquina.
+
 ### Corregido
+
 - El aviso de Impr Pant ahora también sale en Windows 11, donde Recortes viene activado de fábrica.
 - Grabación: si el micrófono está bloqueado en la privacidad de Windows, al activarlo ya no se cierra la app; se avisa y se puede grabar sin él. El aviso trae un enlace que abre los permisos de micrófono de Windows.
 
@@ -276,7 +284,8 @@ Primera versión.
 - Historial de capturas y grabaciones, ajustes de calidad e inicio con Windows.
 - Instalador por usuario sin permisos de administrador, y ejecutables sueltos `Zarpazo.exe` y `Zarpazo-ligero.exe`.
 
-[Sin publicar]: https://github.com/emmanuelLugo/Zarpazo/compare/v0.16.0...HEAD
+[Sin publicar]: https://github.com/emmanuelLugo/Zarpazo/compare/v0.17.0...HEAD
+[0.17.0]: https://github.com/emmanuelLugo/Zarpazo/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/emmanuelLugo/Zarpazo/compare/v0.15.1...v0.16.0
 [0.15.1]: https://github.com/emmanuelLugo/Zarpazo/compare/v0.15.0...v0.15.1
 [0.15.0]: https://github.com/emmanuelLugo/Zarpazo/compare/v0.14.0...v0.15.0
